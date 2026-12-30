@@ -3,9 +3,9 @@
 # The command and its exit status are passed back to this computer.
 #
 # Start the VM first, then run a command such as:
-#   ./scripts/builder-exec.sh bash -lc 'cd ~/bootc-gnome && ./scripts/build-image.sh'
+#   ./builder/exec.sh bash -lc 'cd ~/bootc-gnome && ./scripts/build-image.sh'
 #
-# Requires the VM's SSH key created by ./scripts/prepare-builder.sh.
+# Requires the VM's SSH key created by ./builder/prepare.sh.
 set -euo pipefail
 
 if [[ "$#" -eq 0 ]]; then
@@ -19,7 +19,7 @@ port="${BUILDER_SSH_PORT:-2222}"
 known_hosts="$runtime/known_hosts"
 
 if [[ ! -f "$runtime/id_ed25519" ]]; then
-    printf 'Builder SSH key not found; start the VM with ./scripts/start-builder.sh first.\n' >&2
+    printf 'Builder SSH key not found; start the VM with ./builder/start.sh first.\n' >&2
     exit 1
 fi
 

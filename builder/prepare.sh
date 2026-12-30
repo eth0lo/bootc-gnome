@@ -4,7 +4,7 @@
 # makes the small setup disk that gives the VM its login and build tools.
 #
 # Run from any folder:
-#   ./scripts/prepare-builder.sh
+#   ./builder/prepare.sh
 #
 # The first run downloads about 560 MB. Files are kept under output/builder/.
 # Later runs reuse the downloaded base, virtual hard drive, and SSH key.
@@ -16,55 +16,32 @@ set -euo pipefail
 umask 077
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+# shellcheck source=scripts/lib/vm.sh
+source "$repo_root/scripts/lib/vm.sh"
+# shellcheck source=scripts/lib/fedora-cloud.sh
+source "$repo_root/scripts/lib/fedora-cloud.sh"
 builder_dir="$repo_root/output/builder"
 base_dir="$builder_dir/base"
 runtime_dir="$builder_dir/runtime"
 seed_dir="$builder_dir/seed"
-base_name=Fedora-Cloud-Base-Generic-44-1.7.x86_64.qcow2
-base_url="https://download.fedoraproject.org/pub/fedora/linux/releases/44/Cloud/x86_64/images/$base_name"
-base_sha256=28680fe5b371a5a82ebf43a31926e086a168e59949d03969c5093e7071f90b7f
 disk="$builder_dir/disk.qcow2"
 disk_size=120G
 
-for tool in curl qemu-img xorriso ssh-keygen python3 sha256sum; do
-    if ! command -v "$tool" >/dev/null 2>&1; then
-        printf 'Required host tool not found: %s\n' "$tool" >&2
-        exit 1
-    fi
-done
-if [[ ! -r /dev/kvm || ! -w /dev/kvm ]]; then
-    printf 'KVM is unavailable to this user. Check /dev/kvm access; preparation itself does not use sudo.\n' >&2
-    exit 1
-fi
+vm_require_tools curl qemu-img xorriso ssh-keygen python3 sha256sum ps
+vm_require_kvm
 
 mkdir -p "$base_dir" "$runtime_dir" "$seed_dir"
-pidfile="$runtime_dir/qemu.pid"
-if [[ -f "$pidfile" ]]; then
-    pid="$(<"$pidfile")"
-    if [[ "$pid" =~ ^[0-9]+$ ]] && kill -0 "$pid" 2>/dev/null && \
-       [[ "$(ps -p "$pid" -o args= 2>/dev/null || true)" == *"qemu-system-x86_64"*"-name bootc-builder"* ]]; then
-        printf 'Builder VM is running. Stop it before preparing or inspecting its disk.\n' >&2
-        exit 1
-    fi
-fi
-
-base="$base_dir/$base_name"
-if [[ ! -f "$base" ]]; then
-    partial="$base.part"
-    rm -f "$partial"
-    curl --fail --location --retry 3 --output "$partial" "$base_url"
-    printf '%s  %s\n' "$base_sha256" "$partial" | sha256sum --check --status || {
-        rm -f "$partial"
-        printf 'Fedora Cloud image checksum did not match the pinned Fedora 44.1.7 checksum.\n' >&2
-        exit 1
-    }
-    mv "$partial" "$base"
-fi
-printf '%s  %s\n' "$base_sha256" "$base" | sha256sum --check --status || {
-    printf 'Cached Fedora Cloud image checksum mismatch: %s\n' "$base" >&2
+# Never inspect or modify a disk while QEMU may be writing to it.
+if vm_is_running "$runtime_dir/qemu.pid" bootc-builder; then
+    printf 'Builder VM is running. Stop it before preparing or inspecting its disk.\n' >&2
     exit 1
-}
+fi
 
+base="$base_dir/$FEDORA_CLOUD_IMAGE"
+fedora_cloud_fetch "$base"
+
+# The base stays unchanged. This QCOW2 disk records only this VM's writes,
+# so deleting/recreating the VM does not require another base-image download.
 if [[ -e "$disk" ]]; then
     python3 - "$disk" "$base" "$disk_size" <<'PY'
 import json
@@ -93,6 +70,8 @@ if [[ ! -f "$runtime_dir/id_ed25519" ]]; then
     ssh-keygen -q -t ed25519 -N '' -C bootc-gnome-builder -f "$runtime_dir/id_ed25519"
 fi
 
+# Cloud-init reads this small setup disk on first boot. Only the public key is
+# inserted; the private key stays on the host and is used by our SSH scripts.
 python3 - "$repo_root/builder/cloud-init.yaml" "$seed_dir/user-data" "$runtime_dir/id_ed25519.pub" <<'PY'
 import json
 import pathlib
@@ -110,8 +89,10 @@ output_path.write_text(template.replace(token, json.dumps(public_key)))
 PY
 
 metadata="$seed_dir/meta-data"
+# A stable instance ID tells cloud-init this is the same VM on later boots,
+# rather than asking it to repeat first-boot provisioning.
 if [[ ! -f "$metadata" ]]; then
-    printf 'instance-id: bootc-gnome-builder\nlocal-hostname: bootc-builder\n' > "$metadata"
+    printf 'instance-id: bootc-gnome-builder\nlocal-hostname: bootc-builder\n' >"$metadata"
 fi
 
 seed_tmp="$builder_dir/cloud-init.iso.tmp"

@@ -11,13 +11,13 @@ an ephemeral public key through a local NoCloud seed; the private key remains
 on the host under ignored `output/builder/runtime/`.
 
 ```sh
-./scripts/prepare-builder.sh
-./scripts/start-builder.sh
-./scripts/builder-sync.sh
-./scripts/builder-exec.sh bash -lc 'cd ~/bootc-gnome && ./scripts/build-image.sh'
-./scripts/builder-exec.sh bash -lc 'cd ~/bootc-gnome && ./scripts/build-qcow2.sh'
-./scripts/builder-fetch.sh
-./scripts/stop-builder.sh
+./builder/prepare.sh
+./builder/start.sh
+./builder/sync.sh
+./builder/exec.sh bash -lc 'cd ~/bootc-gnome && ./scripts/build-image.sh'
+./builder/exec.sh bash -lc 'cd ~/bootc-gnome && ./scripts/build-qcow2.sh'
+./builder/fetch.sh
+./builder/stop.sh
 ```
 
 Preparation pins Fedora Cloud Base Generic 44.1.7 and a 120 GiB virtual disk.
@@ -39,3 +39,18 @@ under `output/builder/guest-output/`.
 The Fedora image download is verified against the SHA-256 published in Fedora's
 signed [44.1.7 Cloud CHECKSUM](https://download.fedoraproject.org/pub/fedora/linux/releases/44/Cloud/x86_64/images/Fedora-Cloud-44-1.7-x86_64-CHECKSUM). The image itself is
 from [Fedora's Cloud image directory](https://download.fedoraproject.org/pub/fedora/linux/releases/44/Cloud/x86_64/images/).
+
+## Following the implementation
+
+This directory owns the builder's host-side preparation, lifecycle, SSH,
+checkout synchronization, and artifact retrieval scripts alongside its
+cloud-init configuration. Shared firmware discovery, process checks, and
+shutdown waiting live in `scripts/lib/vm.sh`; the Fedora artifact pin and checksum verification
+live in `scripts/lib/fedora-cloud.sh`. openQA uses those same helpers.
+
+After SSH and cloud-init are ready, `start.sh` sends
+`guest/check-ready.sh` into the guest to check Podman and disk capacity.
+Calling start again checks the existing VM without replacing its PID file.
+Stopping asks the guest to power off before falling back to QEMU SIGTERM.
+If QEMU still does not exit, stop returns failure and retains the PID file so
+you can inspect the logs and retry.

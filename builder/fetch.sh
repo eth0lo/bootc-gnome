@@ -4,12 +4,12 @@
 # output/builder/guest-output/ on the host.
 #
 # Start the VM first, then run:
-#   ./scripts/builder-fetch.sh
+#   ./builder/fetch.sh
 #
 # To fetch a different folder or choose another destination:
-#   ./scripts/builder-fetch.sh bootc-gnome/output/qcow2 ./my-vm-files
+#   ./builder/fetch.sh bootc-gnome/output/qcow2 ./my-vm-files
 #
-# Requires rsync and the VM's SSH key created by ./scripts/prepare-builder.sh.
+# Requires rsync and the VM's SSH key created by ./builder/prepare.sh.
 set -euo pipefail
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -20,7 +20,7 @@ remote_path="${1:-bootc-gnome/output/}"
 destination="${2:-$repo_root/output/builder/guest-output}"
 
 if [[ ! -f "$runtime/id_ed25519" ]]; then
-    printf 'Builder SSH key not found; start the VM with ./scripts/start-builder.sh first.\n' >&2
+    printf 'Builder SSH key not found; start the VM with ./builder/start.sh first.\n' >&2
     exit 1
 fi
 if ! command -v rsync >/dev/null 2>&1; then

@@ -4,9 +4,9 @@
 # computer's sudo settings.
 #
 # Start the VM first, then run:
-#   ./scripts/builder-shell.sh
+#   ./builder/shell.sh
 #
-# Requires the VM's SSH key created by ./scripts/prepare-builder.sh.
+# Requires the VM's SSH key created by ./builder/prepare.sh.
 set -euo pipefail
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -15,7 +15,7 @@ port="${BUILDER_SSH_PORT:-2222}"
 known_hosts="$runtime/known_hosts"
 
 if [[ ! -f "$runtime/id_ed25519" ]]; then
-    printf 'Builder SSH key not found; start the VM with ./scripts/start-builder.sh first.\n' >&2
+    printf 'Builder SSH key not found; start the VM with ./builder/start.sh first.\n' >&2
     exit 1
 fi
 

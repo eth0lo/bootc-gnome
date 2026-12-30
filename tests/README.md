@@ -1,5 +1,43 @@
 # Local boot test
 
+## Shell workflow checks
+
+Run the fast VM lifecycle regression checks from the project root:
+
+```sh
+python3 -m unittest discover -s tests -p 'test_vm_workflows.py' -v
+```
+
+These run the builder/openQA entry points in a temporary directory with fake
+process state and SSH/network commands. They need Bash, Python 3, `ps`, and
+standard coreutils, do not download images, and never signal real processes.
+They check repeated start/stop (including from another working directory),
+changed ports, stale or unrelated PIDs, shutdown failure, firmware layouts,
+refusing preparation while a VM is running, and checksum verification of
+downloaded and cached Fedora bases. The smoke wrapper is also checked for
+finding its container-side script and preserving remote errors and diagnostics.
+
+For the shell files changed by the shared-VM refactor:
+
+```sh
+files=(
+    scripts/lib/*.sh
+    builder/*.sh builder/guest/*.sh
+    openqa/*.sh openqa/container/*.sh
+    scripts/test-boot.sh
+)
+for file in "${files[@]}"; do
+    bash -n "$file"
+done
+shellcheck -x "${files[@]}"
+shfmt -d -i 4 -ci "${files[@]}"
+```
+
+Run these commands in Bash with ShellCheck and shfmt installed. The coding
+conventions are in [`../CODING_STANDARDS.md`](../CODING_STANDARDS.md).
+
+## Full boot check
+
 Run the first-boot smoke test from the project folder:
 
 ```sh
