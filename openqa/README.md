@@ -70,6 +70,42 @@ and for the ISO, test definitions, results, and baseline inside the openQA
 VM per run. Both VMs stay available for inspection. Stop them with
 `./builder/stop.sh` and `./openqa/stop.sh` when finished.
 
+## Installed-system health
+
+Run the downstream job with the BUILD printed by a successful installation.
+For example, replace the sample ID with the name under `output/openqa/runs/`.
+
+```sh
+./openqa/health.sh bootc-20261230T145507Z-MlUa4hxZ
+```
+
+This reuses the saved ISO, installation log and published disk. It starts
+only the openQA VM. Each attempt stages the current test code separately,
+so rerunning a check never rebuilds the OS or replaces the baseline.
+The runner verifies the saved ISO against its checksum and the passing
+installer job. It reads the single manifest digest from the ISO's
+`/container/index.json` because packaging can change the Podman digest.
+The guest checks the booted deployment against that digest and checks
+both booted and configured image references against the local production
+build. It does not initiate an upgrade or change the deployment.
+
+openQA boots a private writable overlay offline. The scheduler checks the
+baseline checksum before and after the job. A read-only CD carries
+`bootc/data/` and the [shared assertions](../tests/boot/check-boot.sh).
+In a downstream Perl test, call `installed::login()` once to open the
+administrator console and mount the CD, then use
+`installed::command('bash /mnt/health.sh ...', 120)` for a noninteractive
+command with a timeout in seconds. Each command runs in a subshell as
+root and must exit zero. Use only public test data. Console commands and
+output are recorded. No host SSH keys are copied to the guest.
+
+Inspect the job's `serial0.txt` for bootc status, unit definitions, failed
+units, selected journal entries and assertion results. For a failure
+before login, inspect the screenshots, video and worker log. The host
+keeps the test CD, manifest index and scheduler output in
+`output/openqa/runs/<BUILD>/health-*/`. A 20-minute monitor timeout
+leaves the job on the server.
+
 ## Smoke job
 
 `smoke.sh` schedules openQA's upstream `simple_boot` example scenario

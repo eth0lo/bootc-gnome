@@ -11,3 +11,6 @@ job_templates:
   offline_install:
     product: desktop
     machine: kvm
+  installed_health:
+    product: desktop
+    machine: kvm

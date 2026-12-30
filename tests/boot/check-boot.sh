@@ -1,18 +1,12 @@
 #!/usr/bin/bash
+# Run as root with bash check-boot.sh on either desktop test guest.
+# Read system state and print assertions to the caller's evidence log.
 set -euo pipefail
-
-expected_image="${1:?expected test image name required}"
-actual_image="$(</usr/share/bootc-gnome/boot-test-image)"
-if [[ "$actual_image" != "$expected_image" ]]; then
-    printf 'Expected test image %s, but booted image marker is %s\n' \
-        "$expected_image" "$actual_image" >&2
-    exit 1
-fi
+trap 'printf "Failed health assertion on line %s: %s\n" "$LINENO" "$BASH_COMMAND" >&2' ERR
 
 [[ "$(systemctl get-default)" == graphical.target ]]
 systemctl is-active --quiet graphical.target
 systemctl is-active --quiet gdm.service
-systemctl is-active --quiet sshd.service
 systemctl is-enabled --quiet bootc-fetch-apply-updates.timer
 systemctl is-enabled --quiet bootc-gnome-flatpak-defaults.timer
 [[ "$(systemctl is-enabled flatpak-add-fedora-repos.service)" == masked ]]
@@ -39,9 +33,7 @@ if [[ "$service_exec" == *"--apply"* ]]; then
     exit 1
 fi
 
-printf 'PASS: booted test image %s\n' "$actual_image"
 printf 'PASS: graphical.target and gdm.service are active\n'
-printf 'PASS: SSH test access is active\n'
 printf 'PASS: systemd reports no failed units\n'
 printf 'PASS: bootc update timer is enabled and its command does not use --apply\n'
 printf 'PASS: native Bazaar, seeded Apostrophe, delivery record, and Flathub policy are present\n'

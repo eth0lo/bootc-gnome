@@ -6,6 +6,7 @@ process state, SSH/network commands, sleep, and KVM access are substituted.
 """
 
 import hashlib
+import json
 import os
 import pathlib
 import shutil
@@ -283,6 +284,67 @@ class VmWorkflows(unittest.TestCase):
         (self.root / "share/factory/iso/build.iso").write_bytes(b"truncated")
         self.run_bash(command, expected_status=1)
         self.assertFalse((self.root / "settings").exists())
+
+    def test_health_checks_booted_digest_and_both_image_references(self):
+        checker = self.root / "openqa/bootc/data/check-deployment.py"
+        reference = {"image": "localhost/bootc-gnome:local", "transport": "registry"}
+        booted = {"imageDigest": "sha256:iso", "image": reference.copy()}
+        status = {"spec": {"image": reference.copy()}, "status": {"booted": {"image": booted}}}
+
+        def check(digest):
+            return subprocess.run(
+                ["python3", checker, digest], text=True, capture_output=True,
+                input="mount: (hint) your fstab has been modified\n" + json.dumps(status),
+            )
+
+        result = check("sha256:iso")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertNotEqual(check("sha256:builder").returncode, 0)
+        for source in (status["spec"]["image"], booted["image"]):
+            for field in reference:
+                source[field] = "unexpected"
+                self.assertNotEqual(check("sha256:iso").returncode, 0)
+                source[field] = reference[field]
+
+    def test_health_requires_matching_install_passing_job_and_unchanged_disk(self):
+        schedule = self.root / "openqa/container/schedule-health.sh"
+        schedule.write_text(schedule.read_text().replace("/var/lib/openqa/share", "share"))
+        for directory in ("factory/hdd", "tests/attempt"):
+            (self.root / "share" / directory).mkdir(parents=True)
+        disk = self.root / "share/factory/hdd/build.qcow2"
+        disk.write_bytes(b"baseline")
+        self.command("curl", r"""
+            case "${!#}" in
+                */jobs/40)
+                    echo '{"job":{"result":"passed","settings":{"BUILD":"build","TEST":"offline_install","PUBLISH_HDD_1":"build.qcow2","ISO_SHA256":"iso"}}}' ;;
+                */jobs/42) printf '{"job":{"result":"%s"}}' "$RESULT" ;;
+                *) exit 2 ;;
+            esac
+        """)
+        self.command("openqa-cli", r"""
+            printf '%s\n' "$@" >settings
+            echo " - http://localhost/tests/42"
+            if [[ "$MODIFY" == yes ]]; then
+                echo changed >>share/factory/hdd/build.qcow2
+            fi
+            exit "$MONITOR_STATUS"
+        """)
+        command = f"bash {schedule} build attempt 40 iso sha256:abc"
+        self.env.update(RESULT="passed", MODIFY="no", MONITOR_STATUS="0")
+        self.run_bash(command.replace("40 iso", "40 wrong"), expected_status=1)
+        self.assertFalse((self.root / "settings").exists())
+        self.run_bash(command)
+        settings = (self.root / "settings").read_text().splitlines()
+        for setting in ("HDD_1=build.qcow2", "ISO=attempt.iso", "TEST=installed_health",
+                        "ISO_IMAGE_DIGEST=sha256:abc", "OFFLINE_SUT=1"):
+            self.assertIn(setting, settings)
+        self.assertFalse(any(s.startswith("PUBLISH_HDD") for s in settings))
+        self.env.update(RESULT="softfailed")
+        self.run_bash(command, expected_status=1)
+        self.env.update(RESULT="passed", MONITOR_STATUS="7")
+        self.run_bash(command, expected_status=7)
+        self.env.update(MONITOR_STATUS="0", MODIFY="yes")
+        self.run_bash(command, expected_status=1)
 
     def test_smoke_requires_kvm_in_the_scheduled_jobs_log(self):
         self.command("openqa-cli", 'echo " - http://localhost/tests/42"')
