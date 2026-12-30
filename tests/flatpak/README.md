@@ -16,29 +16,31 @@ The tests cover metered/unknown/offline deferral, retry after partial installati
 recognition of an existing system app, manifest additions, invalid IDs, and
 preserving a user removal. They do not assert GUI or actual runtime behavior.
 
-After building an image inside the builder VM, run the real Flatpak checks in
-**disposable containers**, not on an installed desktop. They alter Flatpak state.
-Mount this directory at `/tests` with its fixture executable permissions intact:
+Run the [openQA Flatpak scenarios](../../openqa/README.md#flatpak-remote-repair-and-delivery)
+on independent copies of the installed baseline. The table maps the former
+container checks to the guest assertions.
+
+| Former check | Replacement coverage |
+| --- | --- |
+| `check-remotes.sh` initial user setup | `installed_remotes` starts with a clean user home and checks that only enabled, enumerated Flathub exists with a nonempty keyring. |
+| Lost key and old definition digest | With flags unchanged, the user check removes the key, writes a stale digest and requires the original key bytes and current digest after repair. |
+| Disabled and deleted user remote | Each change triggers a separate repair and a full policy check. |
+| Disabled, enumerated system Flathub | System repair restores enabled, non-enumerated Flathub and preserves stable system Apostrophe. |
+| Presence of flathub-runtimes | The offline check repairs its filter and dependency flag, checks both system keyrings and validates the filter rules and digest. |
+| `check-provisioning.sh` empty system installation and unmetered fixture | `installed_provisioning` checks for zero refs, uses fresh delivery state and verifies NetworkManager reports explicitly unmetered. |
+| Real stable system Apostrophe installation | The online check requires the app from Flathub, its declared runtime from the runtime-only view, no apps listed by that view and an empty delivery marker. |
+| Removal followed by delivery | After uninstall and a second run the marker remains and the system app list excludes Apostrophe. |
+
+Run the separate signed update check in a disposable builder VM container
+with network access. It changes Flatpak state.
 
 ```sh
-sudo podman run --rm --network=none \
-  -v "$PWD/tests/flatpak:/tests:ro,z" localhost/bootc-gnome:local \
-  bash /tests/check-remotes.sh
-sudo podman run --rm \
-  -v "$PWD/tests/flatpak:/tests:ro,z" localhost/bootc-gnome:local \
-  bash /tests/check-provisioning.sh
 sudo podman run --rm \
   -v "$PWD/tests/flatpak:/tests:ro,z" localhost/bootc-gnome:local \
   bash /tests/check-update.sh
 ```
 
-The first proves configuration and repair work without a network, including
-key reimport when upgrading an image-carried definition. The second
-creates an empty system installation, uses real Flathub app/runtime downloads
-from a non-enumerated remote, and verifies removal is not undone. Only its
-NetworkManager response is simulated as unmetered.
-
-The third uses a historical signed Apostrophe commit requiring GNOME runtime 49,
+This check uses a historical signed Apostrophe commit requiring GNOME runtime 49,
 removes the newer runtime, then updates to current stable. It checks that the
 runtime-only Flathub source automatically supplies the missing runtime without
 exposing an application catalog. The historical commit must remain available on

@@ -6,10 +6,14 @@ set -euo pipefail
 
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 scenario="$1"
+monitor_timeout_seconds=1200
 case "$scenario" in
-    health | desktop) ;;
+    health | desktop | remotes) ;;
+    provisioning)
+        monitor_timeout_seconds=2400
+        ;;
     *)
-        printf "Expected health or desktop\n" >&2
+        printf "Expected health, desktop, remotes or provisioning\n" >&2
         exit 1
         ;;
 esac
@@ -59,5 +63,5 @@ timeout 120 "${remote[@]}" "bash -c 'cat >$share/factory/iso/$name.iso'" <"$atte
 tar -C openqa/bootc -cf - . | timeout 120 "${remote[@]}" \
     "bash -c 'mkdir $share/tests/$name && tar -C $share/tests/$name -xf -'"
 printf 'Results at http://127.0.0.1:%s/tests?match=%s\n' "${OPENQA_WEB_PORT:-1080}" "$build"
-timeout 1200 "${remote[@]}" bash -s -- "$build" "$name" "$job" "$iso_hash" "$digest" "$scenario" \
+timeout "$monitor_timeout_seconds" "${remote[@]}" bash -s -- "$build" "$name" "$job" "$iso_hash" "$digest" "$scenario" \
     <openqa/container/schedule-installed.sh 2>&1 | tee "$attempt/job.log"
