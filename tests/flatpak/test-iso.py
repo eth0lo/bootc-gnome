@@ -130,15 +130,17 @@ test -z "$(sudo -n systemctl --failed --no-legend)"
 '''
             with (output / "installed-health.txt").open("w") as result:
                 run_checked(*ssh, "bash -s", input=check, text=True, stdout=result, stderr=subprocess.STDOUT, timeout=120)
+            if not args.online:
+                print(f"PASS: offline ISO installation and provisioning checks; evidence: {output}")
+                return
             # Enable automatic login only in this disposable installation so
             # actual GNOME/Wayland windows can be checked without a human.
             run_checked(*ssh, "if ! sudo -n grep -q '^AutomaticLogin=flatpak-test$' /etc/gdm/custom.conf; then sudo -n sh -c 'printf \"[daemon]\\nAutomaticLoginEnable=True\\nAutomaticLogin=flatpak-test\\n\" > /etc/gdm/custom.conf'; sudo -n systemctl restart gdm.service; fi", timeout=120)
-            with (output / ("online-session.txt" if args.online else "offline-session.txt")).open("w") as result:
-                command = "python3 - --install" if args.online else "python3 -"
-                run_checked(*ssh, command,
+            with (output / "online-session.txt").open("w") as result:
+                run_checked(*ssh, "python3 - --install",
                     input=(root / "tests/flatpak/check-session.py").read_text(),
-                    text=True, stdout=result, stderr=subprocess.STDOUT, timeout=600 if args.online else 300)
-            print(f"PASS: {'Bazaar per-user installation' if args.online else 'actual offline ISO installation and desktop workflow'}; evidence: {output}")
+                    text=True, stdout=result, stderr=subprocess.STDOUT, timeout=600)
+            print(f"PASS: Bazaar per-user installation; evidence: {output}")
         finally:
             try:
                 with (output / "session-journal.txt").open("w") as journal:

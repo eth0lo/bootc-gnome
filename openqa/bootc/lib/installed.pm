@@ -7,6 +7,10 @@ use testapi;
 # on a text console and keep their output in openQA's serial0.txt.
 sub login {
     assert_screen 'login-user', 300;
+    console_login();
+}
+
+sub console_login {
     send_key 'ctrl-alt-f3';
     wait_still_screen 3;
     enter_cmd 'openqa';

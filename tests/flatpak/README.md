@@ -61,7 +61,13 @@ sudo podman run --rm --privileged --network=none \
 Privileges are confined to the disposable builder VM. Window creation is a smoke
 check, not evidence of editing, preview, correct source selection, or ISO delivery.
 
-## Actual offline ISO installation
+## Offline desktop acceptance
+
+Use the [openQA desktop job](../../openqa/README.md#offline-desktop-acceptance)
+for the offline Bazaar launch and Apostrophe editing, preview, save and
+reopen checks. It retains screenshots and verifies the exact saved bytes.
+
+## Unattended ISO setup for online Bazaar testing
 
 With a built production ISO available locally:
 
@@ -74,12 +80,8 @@ container, a blank 32 GiB test disk, UEFI, and **no network device during
 installation**. A separate OEMDRV disc supplies test-only answers and an
 ephemeral SSH key; the production ISO/image is not modified. At first boot,
 restricted QEMU networking allows host-forwarded SSH but blocks Internet and
-host-service access. A disposable account is automatically logged into GNOME.
-The test checks native Bazaar and shared Apostrophe windows, edits and saves
-Markdown, activates preview, and reopens the saved document. It verifies saved
-bytes and the reopened window; visual inspection of reopened text remains manual
-because the GTK accessibility text interface can expose an empty buffer in
-preview mode.
+host-service access. This step checks provisioning and GDM.
+The online overlay below enables automatic login for the disposable account.
 
 Requirements are host QEMU/KVM, OVMF, `qemu-img`, `xorriso`, Python 3, and OpenSSH.
 The default SSH port is 2244 (`--port` overrides it). Evidence, disks and the

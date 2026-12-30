@@ -1,0 +1,22 @@
+{
+  "tags": [
+    "markdown-preview"
+  ],
+  "area": [
+    {
+      "type": "match",
+      "xpos": 210,
+      "ypos": 195,
+      "width": 228,
+      "height": 39
+    },
+    {
+      "type": "match",
+      "xpos": 211,
+      "ypos": 277,
+      "width": 431,
+      "height": 26
+    }
+  ],
+  "properties": []
+}

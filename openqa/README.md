@@ -106,6 +106,31 @@ keeps the test CD, manifest index and scheduler output in
 `output/openqa/runs/<BUILD>/health-*/`. A 20-minute monitor timeout
 leaves the job on the server.
 
+## Offline desktop acceptance
+
+Run the desktop job independently with the BUILD from a passing installation.
+
+```sh
+./openqa/desktop.sh bootc-20261230T145507Z-MlUa4hxZ
+```
+
+The desktop and health jobs share the [installed disk runner](installed.sh).
+Each boots a fresh offline overlay and verifies the published disk checksum.
+The desktop job logs in through GDM and uses GNOME's Run Command dialog to
+launch native Bazaar and the system installation of Apostrophe. Bazaar's
+navigation controls must appear even if Flathub is unreachable.
+
+The [desktop test](bootc/tests/installed_desktop.pm) types Markdown, switches
+to rendered preview, saves `flatpak-offline.md` in the user's home directory,
+closes the window and reopens the file. The openQA screenshots check the
+source, rendered heading and paragraph, filename and reopened content.
+The console then checks the Bazaar RPM, system Flatpak and its declared
+runtime, and compares the saved bytes including the final newline.
+
+Follow the results link to inspect each screenshot and the video. For a
+failed command, inspect `serial0.txt` and `autoinst-log.txt`. The host keeps
+the test CD and scheduler log in `output/openqa/runs/<BUILD>/desktop-*/`.
+
 ## Smoke job
 
 `smoke.sh` schedules openQA's upstream `simple_boot` example scenario

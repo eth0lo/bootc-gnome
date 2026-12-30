@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Invoked by openqa/health.sh inside the container with BUILD, attempt name,
-# install job ID, ISO hash and deployment digest. Requires openqa-cli and jq.
+# Invoked by openqa/installed.sh inside the container with BUILD, attempt name,
+# install job ID, ISO hash, deployment digest and scenario. Needs openqa-cli and jq.
 # Keeps results and checks the published disk remains byte-for-byte unchanged.
 set -euo pipefail
 
@@ -9,6 +9,7 @@ name="$2"
 job="$3"
 iso_hash="$4"
 digest="$5"
+scenario="$6"
 share=/var/lib/openqa/share
 tests="$share/tests/$name"
 disk="$build.qcow2"
@@ -22,7 +23,7 @@ sha256sum "$share/factory/hdd/$disk" >"$tests/baseline.sha256"
 monitor_status=0
 openqa-cli schedule --monitor --poll-interval 5 \
     "SCENARIO_DEFINITIONS_YAML_FILE=$tests/scenario.yaml" \
-    DISTRI=bootc VERSION=44 FLAVOR=ISO ARCH=x86_64 TEST=installed_health _GROUP_ID=0 \
+    DISTRI=bootc VERSION=44 FLAVOR=ISO ARCH=x86_64 "TEST=installed_$scenario" _GROUP_ID=0 \
     "BUILD=$build" "ISO=$name.iso" "HDD_1=$disk" BOOTFROM=c \
     "ISO_IMAGE_DIGEST=$digest" "INSTALL_JOB=$job" \
     "CASEDIR=$tests" PRODUCTDIR=. "NEEDLES_DIR=$tests/needles" \
@@ -31,15 +32,15 @@ openqa-cli schedule --monitor --poll-interval 5 \
     tee "$tests/monitor.log" || monitor_status=$?
 sha256sum --check "$tests/baseline.sha256"
 if ((monitor_status != 0)); then
-    printf 'Health job failed. Inspect the job above and its serial0.txt.\n' >&2
+    printf 'Installed job failed. Inspect the job above and its serial0.txt.\n' >&2
     exit "$monitor_status"
 fi
 
-health_job="$(sed -nE 's#^ - https?://[^/]+/tests/([0-9]+)$#\1#p' "$tests/monitor.log")"
-if [[ ! "$health_job" =~ ^[0-9]+$ ]] ||
-    ! curl -fsS --max-time 30 "http://localhost/api/v1/jobs/$health_job" |
+test_job="$(sed -nE 's#^ - https?://[^/]+/tests/([0-9]+)$#\1#p' "$tests/monitor.log")"
+if [[ ! "$test_job" =~ ^[0-9]+$ ]] ||
+    ! curl -fsS --max-time 30 "http://localhost/api/v1/jobs/$test_job" |
     jq -e '.job.result == "passed"' >/dev/null; then
-    printf 'Expected one passing health job. Inspect %s/monitor.log\n' "$tests" >&2
+    printf 'Expected one passing installed job. Inspect %s/monitor.log\n' "$tests" >&2
     exit 1
 fi
-printf 'Health checks passed for %s in /tests/%s. Baseline unchanged.\n' "$build" "$health_job"
+printf '%s checks passed for %s in /tests/%s. Baseline unchanged.\n' "$scenario" "$build" "$test_job"
