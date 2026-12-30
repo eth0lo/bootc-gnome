@@ -106,6 +106,30 @@ keeps the test CD, manifest index and scheduler output in
 `output/openqa/runs/<BUILD>/health-*/`. A 20-minute monitor timeout
 leaves the job on the server.
 
+## Flatpak remote repair and delivery
+
+Use the BUILD from a passing offline installation. Each command runs on
+its own writable overlay and verifies the baseline checksum afterwards.
+
+```sh
+./openqa/remotes.sh bootc-20261230T145507Z-MlUa4hxZ
+./openqa/provisioning.sh bootc-20261230T145507Z-MlUa4hxZ
+```
+
+The first job stays offline. It exercises user and system remote repair
+using the installed definition, signing keys and runtime filter. The second
+job enables QEMU user networking and requires live Flathub. It temporarily
+marks the guest connection unmetered, then uses a fresh system Flatpak
+directory and delivery state under `/var/tmp` on the overlay. It installs
+Apostrophe, checks its runtime and delivery record, removes the app and
+runs delivery again. See the [assertion map](../tests/flatpak/README.md#automated-checks).
+
+Inspect `serial0.txt` for the guest commands, remote settings and Flatpak
+output. The job page also retains `autoinst-log.txt` and video. The host
+keeps the checks CD and scheduler log in `output/openqa/runs/<BUILD>/`
+under `remotes-*` or `provisioning-*`. Provisioning allows 30 minutes for
+the guest check and 40 minutes for the host monitor.
+
 ## Offline desktop acceptance
 
 Run the desktop job independently with the BUILD from a passing installation.

@@ -10,6 +10,10 @@ job="$3"
 iso_hash="$4"
 digest="$5"
 scenario="$6"
+network=(OFFLINE_SUT=1)
+if [[ "$scenario" == provisioning ]]; then
+    network=(NICTYPE=user)
+fi
 share=/var/lib/openqa/share
 tests="$share/tests/$name"
 disk="$build.qcow2"
@@ -27,7 +31,7 @@ openqa-cli schedule --monitor --poll-interval 5 \
     "BUILD=$build" "ISO=$name.iso" "HDD_1=$disk" BOOTFROM=c \
     "ISO_IMAGE_DIGEST=$digest" "INSTALL_JOB=$job" \
     "CASEDIR=$tests" PRODUCTDIR=. "NEEDLES_DIR=$tests/needles" \
-    OFFLINE_SUT=1 UEFI=1 QEMU_VIDEO_DEVICE=virtio-vga XRES=1280 YRES=800 \
+    "${network[@]}" UEFI=1 QEMU_VIDEO_DEVICE=virtio-vga XRES=1280 YRES=800 \
     QEMUCPU=host QEMUCPUS=4 QEMURAM=6144 HDDMODEL=virtio-blk |
     tee "$tests/monitor.log" || monitor_status=$?
 sha256sum --check "$tests/baseline.sha256"

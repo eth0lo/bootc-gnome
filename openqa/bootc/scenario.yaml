@@ -17,3 +17,9 @@ job_templates:
   installed_desktop:
     product: desktop
     machine: kvm
+  installed_remotes:
+    product: desktop
+    machine: kvm
+  installed_provisioning:
+    product: desktop
+    machine: kvm
