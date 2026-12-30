@@ -1,0 +1,15 @@
+{
+  "tags": [
+    "full-name"
+  ],
+  "area": [
+    {
+      "type": "match",
+      "xpos": 384,
+      "ypos": 96,
+      "width": 73,
+      "height": 21
+    }
+  ],
+  "properties": []
+}

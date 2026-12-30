@@ -1,0 +1,15 @@
+{
+  "tags": [
+    "begin-install"
+  ],
+  "area": [
+    {
+      "type": "match",
+      "xpos": 1131,
+      "ypos": 736,
+      "width": 137,
+      "height": 25
+    }
+  ],
+  "properties": []
+}

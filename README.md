@@ -130,7 +130,9 @@ configuration. See [`tests/README.md`](tests/README.md) for checks and evidence.
 
 The repository also provides a dedicated VM for a local openQA service and
 worker. Its smoke job exercises an accelerated guest and exposes job results in
-the browser. See [`openqa/README.md`](openqa/README.md) for setup, operation,
+the browser. After preparing both VMs, run `./openqa/install.sh` to build the
+production ISO, install it graphically offline, and save a reusable disk after
+first login. See [`openqa/README.md`](openqa/README.md) for setup, operation,
 and failure-investigation instructions.
 
 ### Working on the scripts

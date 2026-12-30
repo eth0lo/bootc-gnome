@@ -1,0 +1,22 @@
+{
+  "tags": [
+    "reboot-system"
+  ],
+  "area": [
+    {
+      "type": "match",
+      "xpos": 882,
+      "ypos": 704,
+      "width": 389,
+      "height": 36
+    },
+    {
+      "type": "match",
+      "xpos": 1148,
+      "ypos": 759,
+      "width": 119,
+      "height": 23
+    }
+  ],
+  "properties": []
+}

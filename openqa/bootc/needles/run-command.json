@@ -1,0 +1,15 @@
+{
+  "tags": [
+    "run-command"
+  ],
+  "area": [
+    {
+      "type": "match",
+      "xpos": 555,
+      "ypos": 340,
+      "width": 171,
+      "height": 28
+    }
+  ],
+  "properties": []
+}

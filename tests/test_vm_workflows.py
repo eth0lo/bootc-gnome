@@ -204,6 +204,86 @@ class VmWorkflows(unittest.TestCase):
                 self.run_bash(f"./{kind}/stop.sh")
         self.assertEqual(self.signals.read_text(), "")
 
+    def test_install_builds_once_and_propagates_job_failure(self):
+        # Run the actual guest build sequence in a disposable HOME.
+        guest = self.root / "bootc-gnome"
+        (guest / "scripts").mkdir(parents=True)
+        self.env["HOME"] = str(self.root)
+        for name, body in {
+            "builder/start.sh": "exit 0",
+            "openqa/start.sh": "exit 0",
+            "builder/sync.sh": "exit 0",
+            "builder/exec.sh": 'exec "$@"',
+            "builder/fetch.sh": 'cp "$1" "$2/"',
+            "bootc-gnome/scripts/build-image.sh": "echo image >>calls",
+            "bootc-gnome/scripts/build-iso.sh": """
+                echo iso >>calls
+                mkdir -p output/bootiso
+                echo installer >output/bootiso/install.iso
+                touch -d '1 second ago' output/iso-start
+            """,
+        }.items():
+            script = self.root / name
+            script.write_text(f"#!/bin/bash\n{body}\n")
+            script.chmod(0o755)
+        self.command("sudo", "echo sha256:" + "a" * 64)
+        self.command("ssh", """
+            cat >/dev/null
+            if [[ "$*" == *"bash -s --"* ]]; then
+                echo ' - http://localhost/tests/42'
+                exit 2
+            fi
+        """)
+        result = self.run_bash("./openqa/install.sh", expected_status=1)
+        self.assertIn("/tests/42", result.stdout)
+        self.assertIn("Installation failed", result.stderr)
+        self.assertEqual((guest / "calls").read_text().splitlines(), ["image", "iso"])
+        run, = (self.root / "output/openqa/runs").iterdir()
+        self.assertIn(run.name, result.stdout)
+        self.assertIn("/tests/42", (run / "job.log").read_text())
+
+    def test_install_requires_one_offline_job_and_a_published_disk(self):
+        # Substitute the container's filesystem root for the temporary fixture.
+        schedule = self.root / "openqa/container/schedule-install.sh"
+        schedule.write_text(schedule.read_text().replace("/var/lib/openqa/share", "share"))
+        for directory in ("factory/iso", "factory/hdd", "tests/build"):
+            (self.root / "share" / directory).mkdir(parents=True)
+        iso = b"production ISO"
+        (self.root / "share/factory/iso/build.iso").write_bytes(iso)
+        self.command("openqa-cli", """
+            printf '%s\\n' "$@" >settings
+            echo " - http://localhost/tests/42"
+            exit "$MONITOR_STATUS"
+        """)
+        self.command("curl", """
+            if [[ "$*" == *"/tests/42/file/autoinst-log.txt"* ]]; then
+                echo "starting: /usr/bin/qemu-system-x86_64 -enable-kvm $NETWORK -m 4096" > "${!#}"
+                exit 0
+            fi
+            [[ "${!#}" == http://localhost/api/v1/jobs/42 ]] || exit 1
+            printf '{"job":{"result":"%s"}}' "$RESULT"
+        """)
+        command = f"{schedule} build {hashlib.sha256(iso).hexdigest()} sha256:abc"
+        self.env.update(MONITOR_STATUS="0", RESULT="passed", NETWORK="-net none")
+        self.run_bash(command, expected_status=1)
+        (self.root / "share/factory/hdd/build.qcow2").write_bytes(b"baseline")
+        result = self.run_bash(command)
+        self.assertIn("HDD_1=build.qcow2", result.stdout)
+        settings = (self.root / "settings").read_text().splitlines()
+        for setting in ("OFFLINE_SUT=1", "ISO=build.iso", "BUILD=build",
+                        "PUBLISH_HDD_1=build.qcow2", "IMAGE_DIGEST=sha256:abc"):
+            self.assertIn(setting, settings)
+        self.env["NETWORK"] = "-net none -netdev user"
+        self.run_bash(command, expected_status=1)
+        self.env.update(NETWORK="-net none", RESULT="softfailed")
+        self.run_bash(command, expected_status=1)
+        self.env.update(RESULT="passed", MONITOR_STATUS="7")
+        self.run_bash(command, expected_status=7)
+        (self.root / "settings").unlink()
+        (self.root / "share/factory/iso/build.iso").write_bytes(b"truncated")
+        self.run_bash(command, expected_status=1)
+        self.assertFalse((self.root / "settings").exists())
+
     def test_smoke_requires_kvm_in_the_scheduled_jobs_log(self):
         self.command("openqa-cli", 'echo " - http://localhost/tests/42"')
         self.command("curl", r"""
