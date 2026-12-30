@@ -19,4 +19,5 @@ RUN test -n "$TEST_SSH_PUBKEY" \
     && printf '%s\n' "$TEST_IMAGE" > /usr/share/bootc-gnome/boot-test-image \
     && systemctl enable sshd.service
 
-COPY --chmod=0755 tests/boot/check-boot.sh /usr/local/sbin/bootc-gnome-check-boot
+COPY --chmod=0755 tests/boot/check-boot.sh /usr/local/sbin/bootc-gnome-check-health
+COPY --chmod=0755 tests/boot/check-test-image.sh /usr/local/sbin/bootc-gnome-check-boot

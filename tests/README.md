@@ -17,7 +17,9 @@ refusing preparation while a VM is running, and checksum verification of
 downloaded and cached Fedora bases. The smoke wrapper is also checked for
 finding its container-side script and preserving remote errors and diagnostics.
 The installation scheduler checks cover ISO integrity, job failure, offline
-QEMU arguments, and publication of the installed disk.
+QEMU arguments, and publication of the installed disk. The health tests check
+installation provenance, deployment identity, monitor failures and detection of
+changes to the published disk.
 
 For the shell files changed by the shared-VM refactor:
 
