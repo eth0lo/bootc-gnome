@@ -4,16 +4,14 @@
 import os
 import getpass
 from pathlib import Path
-import shutil
 import subprocess
 import sys
 import time
-import xml.etree.ElementTree as ET
 
 import gi
 
 gi.require_version("Atspi", "2.0")
-from gi.repository import Atspi, Gio, GLib
+from gi.repository import Atspi, GLib
 
 
 def wait_for_window(application, title=None):
@@ -46,47 +44,6 @@ def descendants(window):
         node.clear_cache()
         yield node
         pending.extend(node.get_child_at_index(index) for index in range(node.get_child_count()))
-
-
-def button(window, name):
-    for attempt in range(30):
-        nodes = list(descendants(window))
-        for node in nodes:
-            if node.get_name() == name and node.get_role_name() in ("button", "toggle button"):
-                return node
-        if attempt == 0:
-            for node in nodes:
-                if node.get_name() == "Show Toolbar" and node.get_role_name() == "toggle button":
-                    node.get_action_iface().do_action(0)
-                    break
-        time.sleep(1)
-    raise SystemExit(f"Apostrophe button did not appear: {name}; controls: "
-                     + repr([(node.get_role_name(), node.get_name()) for node in descendants(window)
-                             if node.get_role_name() in ("button", "toggle button")]))
-
-
-def editor(window):
-    return next(node for node in descendants(window) if "EditableText" in node.get_interfaces())
-
-
-def window_action(action):
-    bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
-    name = "org.gnome.gitlab.somas.Apostrophe"
-    path = "/org/gnome/gitlab/somas/Apostrophe/window"
-    xml = bus.call_sync(name, path, "org.freedesktop.DBus.Introspectable", "Introspect",
-                        None, None, Gio.DBusCallFlags.NONE, 10000, None).unpack()[0]
-    available = []
-    for node in ET.fromstring(xml).findall("node"):
-        window_path = path + "/" + node.attrib["name"]
-        actions = bus.call_sync(name, window_path, "org.gtk.Actions", "List", None,
-                               None, Gio.DBusCallFlags.NONE, 10000, None).unpack()[0]
-        available.extend(actions)
-        if action in actions:
-            bus.call_sync(name, window_path, "org.gtk.Actions", "Activate",
-                          GLib.Variant("(sava{sv})", (action, [], {})), None,
-                          Gio.DBusCallFlags.NONE, 10000, None)
-            return
-    raise SystemExit(f"Missing Apostrophe action {action}; available: {available}")
 
 
 def install_through_bazaar():
@@ -165,64 +122,9 @@ def main():
         time.sleep(1)
     else:
         raise SystemExit("GNOME Wayland session did not become available")
-    if "--install" in sys.argv:
-        install_through_bazaar()
-        return
-    subprocess.run(["flatpak", "kill", "org.gnome.gitlab.somas.Apostrophe"],
-                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    # Repeated harness runs must not restore a growing set of autosaved windows
-    # left by prior forced VM shutdowns. This is a disposable test account.
-    shutil.rmtree(Path.home() / ".var/app/org.gnome.gitlab.somas.Apostrophe", ignore_errors=True)
-    document = Path.home() / "Documents/flatpak-offline.md"
-    document.parent.mkdir(exist_ok=True)
-    document.write_text("# Offline ISO test\n\nApostrophe was delivered without networking.\n")
-    # systemd manages the applications after this SSH check exits; the VM is
-    # disposable and powered off by the surrounding harness.
-    for unit, command in (
-        ("flatpak-test-bazaar", ["/usr/bin/bazaar-daemon"]),
-        ("flatpak-test-apostrophe", ["/usr/bin/flatpak", "run", "--system",
-                                     "org.gnome.gitlab.somas.Apostrophe", str(document)]),
-    ):
-        subprocess.run(["systemd-run", "--user", "--collect", f"--unit={unit}",
-                        "--setenv=WAYLAND_DISPLAY=wayland-0", "--setenv=GDK_BACKEND=wayland",
-                        *command], check=True)
-    Atspi.init()
-    wait_for_window("Bazaar")
-    window = wait_for_window("Apostrophe", "flatpak-offline")
-    text = "# Offline ISO test\n\nEdited and saved through Apostrophe without networking.\n"
-    if not editor(window).get_editable_text_iface().set_text_contents(text):
-        raise SystemExit("Apostrophe did not accept editing through accessibility")
-    time.sleep(2)
-    window = wait_for_window("Apostrophe", "flatpak-offline")
-    window_action("save")
-    for _ in range(30):
-        if document.read_text() == text:
-            break
-        time.sleep(1)
-    else:
-        raise SystemExit("Apostrophe did not save the edited document")
-    print("PASS: edited and saved Markdown through Apostrophe offline", flush=True)
-    window_action("preview")
-    for _ in range(30):
-        if any("document" in node.get_role_name() for node in descendants(window)):
-            break
-        time.sleep(1)
-    else:
-        raise SystemExit("Apostrophe's preview document did not appear")
-    print("PASS: Apostrophe rendered its Markdown preview offline", flush=True)
-    button(window, "Close").get_action_iface().do_action(0)
-    time.sleep(2)
-    subprocess.run(["systemd-run", "--user", "--collect", "--unit=flatpak-test-apostrophe-reopen",
-                    "--setenv=WAYLAND_DISPLAY=wayland-0", "--setenv=GDK_BACKEND=wayland",
-                    "flatpak", "run", "--system", "org.gnome.gitlab.somas.Apostrophe", str(document)], check=True)
-    reopened = wait_for_window("Apostrophe", "flatpak-offline")
-    # GTK's accessibility text interface can expose an empty buffer in preview
-    # mode. Check the actual saved bytes and the reopened document window;
-    # visual confirmation of the reopened text remains a manual check.
-    if document.read_text() != text:
-        raise SystemExit("Reopening the document changed the saved bytes")
-    button(reopened, "Close").get_action_iface().do_action(0)
-    print("PASS: reopened the saved document; persisted edit is unchanged", flush=True)
+    if sys.argv[1:] != ["--install"]:
+        raise SystemExit("Use --install only in the online overlay")
+    install_through_bazaar()
 
 
 if __name__ == "__main__":
