@@ -1,0 +1,13 @@
+products:
+  desktop:
+    distri: bootc
+    arch: x86_64
+    flavor: ISO
+    version: '44'
+machines:
+  kvm:
+    backend: qemu
+job_templates:
+  offline_install:
+    product: desktop
+    machine: kvm

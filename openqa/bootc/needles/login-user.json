@@ -1,0 +1,15 @@
+{
+  "tags": [
+    "login-user"
+  ],
+  "area": [
+    {
+      "type": "match",
+      "xpos": 548,
+      "ypos": 334,
+      "width": 91,
+      "height": 30
+    }
+  ],
+  "properties": []
+}

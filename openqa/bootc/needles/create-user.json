@@ -1,0 +1,22 @@
+{
+  "tags": [
+    "create-user"
+  ],
+  "area": [
+    {
+      "type": "match",
+      "xpos": 553,
+      "ypos": 373,
+      "width": 171,
+      "height": 18
+    },
+    {
+      "type": "match",
+      "xpos": 786,
+      "ypos": 421,
+      "width": 110,
+      "height": 21
+    }
+  ],
+  "properties": []
+}

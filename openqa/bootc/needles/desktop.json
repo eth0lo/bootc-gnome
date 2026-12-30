@@ -1,0 +1,22 @@
+{
+  "tags": [
+    "desktop"
+  ],
+  "area": [
+    {
+      "type": "match",
+      "xpos": 464,
+      "ypos": 48,
+      "width": 148,
+      "height": 28
+    },
+    {
+      "type": "match",
+      "xpos": 535,
+      "ypos": 706,
+      "width": 210,
+      "height": 64
+    }
+  ],
+  "properties": []
+}

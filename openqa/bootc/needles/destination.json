@@ -1,0 +1,15 @@
+{
+  "tags": [
+    "destination"
+  ],
+  "area": [
+    {
+      "type": "match",
+      "xpos": 551,
+      "ypos": 352,
+      "width": 174,
+      "height": 34
+    }
+  ],
+  "properties": []
+}

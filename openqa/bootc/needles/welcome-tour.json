@@ -1,0 +1,22 @@
+{
+  "tags": [
+    "welcome-tour"
+  ],
+  "area": [
+    {
+      "type": "match",
+      "xpos": 443,
+      "ypos": 500,
+      "width": 395,
+      "height": 27
+    },
+    {
+      "type": "match",
+      "xpos": 450,
+      "ypos": 594,
+      "width": 172,
+      "height": 27
+    }
+  ],
+  "properties": []
+}

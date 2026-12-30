@@ -1,0 +1,22 @@
+{
+  "tags": [
+    "selected-disk"
+  ],
+  "area": [
+    {
+      "type": "match",
+      "xpos": 73,
+      "ypos": 204,
+      "width": 55,
+      "height": 52
+    },
+    {
+      "type": "match",
+      "xpos": 21,
+      "ypos": 468,
+      "width": 91,
+      "height": 23
+    }
+  ],
+  "properties": []
+}

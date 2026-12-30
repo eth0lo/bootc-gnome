@@ -1,4 +1,4 @@
-# Local openQA smoke environment
+# Local openQA environment
 
 This harness runs the upstream openQA single-instance container (web UI and
 worker) inside a dedicated Fedora 44 VM. QEMU exposes the host's KVM device to
@@ -29,6 +29,46 @@ Removing the container loses those results. Cloud-init installs the service on
 first boot only. The web interface is exposed on host
 loopback only. Deleting `output/openqa/` removes the VM, credentials, service
 data, and results.
+
+## Offline production installation
+
+Prepare both VMs once, then run the installation from the repository root.
+See the [builder requirements](../builder/README.md) as well as the setup
+above. The host also needs `flock`, `tar`, `sha256sum`, and `timeout`.
+
+```sh
+./builder/prepare.sh
+./openqa/prepare.sh
+./openqa/install.sh
+```
+
+For subsequent runs, use just `./openqa/install.sh`. It starts or reuses
+both VMs and synchronizes the working checkout, including uncommitted files.
+Avoid other builder operations during the run. The builder runs the normal
+image and ISO scripts once, using Podman's usual layer cache. The builder
+and openQA service need networking. Only the nested test guest is offline.
+
+The test boots the unmodified ISO under UEFI, accepts automatic partitioning
+of a blank 64 GiB disk and creates the first administrator in Anaconda.
+It keeps root locked, reboots from disk, logs in through GDM, skips
+the welcome tour and checks the GNOME overview. After a clean shutdown
+openQA publishes the disk. The disposable administrator is `openqa` with
+a public test password defined in [the test](bootc/tests/offline_install.pm).
+Keep this disk isolated and use it only for testing.
+
+Each run has a unique BUILD. The host keeps the build log, Podman digest,
+ISO, SHA-256 checksum and job output in `output/openqa/runs/<BUILD>/`.
+The job settings include `IMAGE_DIGEST` and `ISO_SHA256`. The command prints
+the results link and fails on build, transfer, job, offline/KVM evidence or
+asset errors. Follow the printed link during installation. A one-hour
+monitor timeout leaves the job on the server for inspection.
+
+Use the reported `HDD_1=<BUILD>.qcow2` with `UEFI=1` and `HDDMODEL=virtio-blk`
+in each downstream job. Let openQA create a private writable overlay and
+keep the published asset unchanged. Allow space for a new ISO on the host
+and for the ISO, test definitions, results, and baseline inside the openQA
+VM per run. Both VMs stay available for inspection. Stop them with
+`./builder/stop.sh` and `./openqa/stop.sh` when finished.
 
 ## Smoke job
 
