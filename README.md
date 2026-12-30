@@ -103,28 +103,41 @@ private key is baked into the guest image.
 Build the VM disk, start it, then open an SSH session:
 
 ```sh
-./scripts/prepare-builder.sh
-./scripts/start-builder.sh
-./scripts/builder-sync.sh
-./scripts/builder-exec.sh bash -lc 'cd ~/bootc-gnome && ./scripts/build-image.sh'
+./builder/prepare.sh
+./builder/start.sh
+./builder/sync.sh
+./builder/exec.sh bash -lc 'cd ~/bootc-gnome && ./scripts/build-image.sh'
 ```
 
 Rootful Podman and bootc-image-builder run inside the VM. On the host,
-`prepare-builder.sh` needs only `curl`, `qemu-img`, `xorriso`, `ssh-keygen`,
-Python 3, and KVM access; `start-builder.sh` additionally needs QEMU, OVMF,
+`builder/prepare.sh` needs only `curl`, `qemu-img`, `xorriso`, `ssh-keygen`,
+Python 3, and KVM access; `builder/start.sh` additionally needs QEMU, OVMF,
 and OpenSSH. The VM uses QEMU user networking and exposes SSH only on host
 loopback port 2222; set `BUILDER_SSH_PORT` to choose another port. Use
-`scripts/builder-exec.sh COMMAND ...` for noninteractive commands,
-`scripts/builder-fetch.sh` to retrieve artifacts, and
-`scripts/stop-builder.sh` for graceful shutdown. The working disk, runtime
+`builder/exec.sh COMMAND ...` for noninteractive commands,
+`builder/fetch.sh` to retrieve artifacts, and
+`builder/stop.sh` for graceful shutdown. The working disk, runtime
 key, seed, and logs live under ignored `output/builder/`. The guest's working
-disk persists between starts; `scripts/builder-sync.sh` copies the current
+disk persists between starts; `builder/sync.sh` copies the current
 checkout into the guest (excluding generated `output/` artifacts). See
 [`builder/README.md`](builder/README.md) for details.
 
 After preparing the builder, run `./scripts/test-boot.sh` to build a temporary
 test image and verify its first boot, desktop services, and staged-update unit
 configuration. See [`tests/README.md`](tests/README.md) for checks and evidence.
+
+### Local openQA service and worker
+
+The repository also provides a dedicated VM for a local openQA service and
+worker. Its smoke job exercises an accelerated guest and exposes job results in
+the browser. See [`openqa/README.md`](openqa/README.md) for setup, operation,
+and failure-investigation instructions.
+
+### Working on the scripts
+
+See [`CODING_STANDARDS.md`](CODING_STANDARDS.md) for the shell readability and
+commenting conventions, and [`tests/README.md`](tests/README.md#shell-workflow-checks)
+for fast checks that do not require booting a VM.
 
 ### Test the container image in a VM
 

@@ -1,0 +1,85 @@
+# Local openQA smoke environment
+
+This harness runs the upstream openQA single-instance container (web UI and
+worker) inside a dedicated Fedora 44 VM. QEMU exposes the host's KVM device to
+the VM; the VM passes it into openQA, which in turn uses KVM for the test guest.
+The QEMU command uses `accel=kvm` and `-cpu host` (there is no TCG fallback),
+and startup checks `/dev/kvm` in both the VM and the openQA container.
+
+## Setup and operation
+
+Host requirements: QEMU x86-64 with `/dev/kvm` access, OVMF, `qemu-img`,
+`xorriso`, `curl`, Python 3, `ssh-keygen`, OpenSSH client, and an internet
+connection. The first setup downloads the pinned Fedora 44.1.7 Cloud image.
+The VM defaults to 6 vCPUs and 12 GiB RAM. Set `OPENQA_CPUS` and
+`OPENQA_MEMORY_MB` to adjust these. The host SSH and web ports default to 2244
+and 1080; override with `OPENQA_SSH_PORT` and `OPENQA_WEB_PORT`.
+
+```sh
+./openqa/prepare.sh
+./openqa/start.sh
+./openqa/smoke.sh
+# Browse to http://127.0.0.1:1080 to inspect job results.
+./openqa/stop.sh
+```
+
+The service creates its named container once and restarts it on later boots.
+The database, credentials and results live in that container on the VM disk.
+Removing the container loses those results. Cloud-init installs the service on
+first boot only. The web interface is exposed on host
+loopback only. Deleting `output/openqa/` removes the VM, credentials, service
+data, and results.
+
+## Smoke job
+
+`smoke.sh` schedules openQA's upstream `simple_boot` example scenario
+through the local instance and waits for its result. It downloads that job's
+`autoinst-log.txt` and requires the QEMU launch command to include
+`-enable-kvm`. The wrapper fails if this evidence is missing. Use the job
+path from the output with the host's forwarded port, e.g.
+`http://127.0.0.1:1080/tests/1`. The job's result page
+contains the test log, screenshots, video, serial output, and backend logs.
+The UI's job detail page is the primary failure investigation entry point;
+the container and VM logs are retained at `output/openqa/runtime/serial.log`,
+`qemu.log`, and `smoke-job.txt`. Also inspect guest service logs with:
+
+```sh
+ssh -i output/openqa/runtime/id_ed25519 -p "${OPENQA_SSH_PORT:-2244}" openqa@127.0.0.1 \
+  'sudo journalctl -u openqa.service --no-pager'
+```
+
+For failed or stalled jobs, open the job in the UI, inspect the failed test
+module and its `autoinst-log.txt`, and download the job's `video.ogv`,
+`serial0.txt`, and `backend.log`. Check KVM availability in the VM/container
+and confirm the worker reports a KVM backend; a job that cannot use KVM is a
+failure, not an accepted emulated run.
+
+The test definitions are supplied by the upstream
+[`os-autoinst-distri-example`](https://github.com/os-autoinst/os-autoinst-distri-example)
+Git repository through the standard `CASEDIR` and `NEEDLES_DIR` job settings.
+This keeps the job definition independent of this host and usable by another
+openQA instance. The example distribution and container image are upstream
+dependencies and are pulled at run time.
+
+## Following the implementation
+
+This directory owns the openQA VM's host scripts, configuration, and
+container-side smoke script. The host scripts keep QEMU arguments visible:
+
+- `prepare.sh` verifies the Fedora base and creates the VM disk and
+  cloud-init setup CD-ROM. The public SSH key goes into that CD-ROM; its private
+  counterpart stays on the host.
+- `start.sh` starts QEMU, waits for SSH and cloud-init, then checks the
+  web service. These are separate stages: a running VM can still be installing
+  its packages. Calling start again checks the existing VM and retains its PID.
+- `stop.sh` requests guest shutdown, waits, and falls back to SIGTERM.
+  If QEMU still does not exit, stop reports failure and retains its PID file.
+- `smoke.sh` sends `container/schedule-smoke.sh` through SSH into the
+  container. Job settings are written in that file without nested shell quotes.
+  The host wrapper saves both normal and error output and limits the run to an
+  hour; a timeout stops monitoring but does not cancel a scheduled openQA job.
+
+Shared host mechanics live in `scripts/lib/vm.sh`; the Fedora image pin and
+verification live in `scripts/lib/fedora-cloud.sh`. The builder scripts use
+the same helpers. See [`../CODING_STANDARDS.md`](../CODING_STANDARDS.md) for
+the conventions used here.

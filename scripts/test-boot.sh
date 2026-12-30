@@ -16,6 +16,8 @@ set -euo pipefail
 umask 077
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+# shellcheck source=scripts/lib/vm.sh
+source "$repo_root/scripts/lib/vm.sh"
 builder_dir="$repo_root/output/builder"
 builder_runtime="$builder_dir/runtime"
 output_root="$repo_root/output/boot-tests"
@@ -38,16 +40,8 @@ serial_log="$run_dir/serial.log"
 qemu_log="$run_dir/qemu.log"
 disk="$run_dir/disk.qcow2"
 
-for tool in qemu-system-x86_64 qemu-img ssh ssh-keygen timeout python3; do
-    if ! command -v "$tool" >/dev/null 2>&1; then
-        printf 'Required host tool not found: %s\n' "$tool" >&2
-        exit 1
-    fi
-done
-if [[ ! -r /dev/kvm || ! -w /dev/kvm ]]; then
-    printf 'KVM is unavailable to this user. Check access to /dev/kvm.\n' >&2
-    exit 1
-fi
+vm_require_tools qemu-system-x86_64 qemu-img ssh ssh-keygen timeout python3 ps
+vm_require_kvm
 
 python3 - "$test_ssh_port" <<'PY'
 import socket
@@ -61,45 +55,18 @@ with socket.socket() as sock:
         raise SystemExit(f"Test SSH port {port} is unavailable: {exc}")
 PY
 
-firmware_pairs=(
-    "/usr/share/edk2/ovmf/OVMF_CODE.fd|/usr/share/edk2/ovmf/OVMF_VARS.fd"
-    "/usr/share/edk2/ovmf/OVMF_CODE_4M.fd|/usr/share/edk2/ovmf/OVMF_VARS_4M.fd"
-    "/usr/share/OVMF/OVMF_CODE.fd|/usr/share/OVMF/OVMF_VARS.fd"
-    "/usr/share/OVMF/OVMF_CODE_4M.fd|/usr/share/OVMF/OVMF_VARS_4M.fd"
-)
-firmware_code=
-firmware_vars=
-for pair in "${firmware_pairs[@]}"; do
-    code="${pair%%|*}"
-    vars="${pair#*|}"
-    if [[ -r "$code" && -r "$vars" ]]; then
-        firmware_code="$code"
-        firmware_vars="$vars"
-        break
-    fi
-done
-if [[ -z "$firmware_code" ]]; then
-    printf 'Could not find OVMF firmware; install OVMF on the host.\n' >&2
-    exit 1
-fi
+firmware_pair="$(vm_find_firmware)"
+firmware_code="${firmware_pair%%|*}"
+firmware_vars="${firmware_pair#*|}"
 
 ssh-keygen -q -t ed25519 -N '' -C "bootc-gnome-boot-test-$run_id" -f "$ssh_key"
 
-builder_is_running() {
-    local pidfile="$builder_runtime/qemu.pid"
-    local pid args
-    [[ -f "$pidfile" ]] || return 1
-    pid="$(<"$pidfile")"
-    [[ "$pid" =~ ^[0-9]+$ ]] || return 1
-    kill -0 "$pid" 2>/dev/null || return 1
-    args="$(ps -p "$pid" -o args= 2>/dev/null || true)"
-    [[ "$args" == *"qemu-system-x86_64"*"-name bootc-builder"* ]]
-}
-
+# Argument: guest-side Bash command. Return its SSH/command exit status.
 builder_exec() {
-    "$repo_root/scripts/builder-exec.sh" bash -lc "$1"
+    "$repo_root/builder/exec.sh" bash -lc "$1"
 }
 
+# EXIT trap: remove only resources this run owns, preserving the test status.
 cleanup() {
     local status=$?
     trap - EXIT INT TERM
@@ -126,7 +93,7 @@ cleanup() {
     fi
 
     if [[ "$builder_started" == true ]]; then
-        "$repo_root/scripts/stop-builder.sh" >/dev/null 2>&1 || true
+        "$repo_root/builder/stop.sh" >/dev/null 2>&1 || true
     fi
     exit "$status"
 }
@@ -135,18 +102,18 @@ trap 'exit 130' INT
 trap 'exit 143' TERM
 
 if [[ ! -f "$builder_dir/disk.qcow2" || ! -f "$builder_runtime/id_ed25519" ]]; then
-    if builder_is_running; then
+    if vm_is_running "$builder_runtime/qemu.pid" bootc-builder; then
         printf 'Builder is running but its disk or SSH key is missing; refusing to prepare it.\n' >&2
         exit 1
     fi
-    "$repo_root/scripts/prepare-builder.sh"
+    "$repo_root/builder/prepare.sh"
 fi
 
-if ! builder_is_running; then
+if ! vm_is_running "$builder_runtime/qemu.pid" bootc-builder; then
     builder_started=true
 fi
-"$repo_root/scripts/start-builder.sh"
-"$repo_root/scripts/builder-sync.sh"
+"$repo_root/builder/start.sh"
+"$repo_root/builder/sync.sh"
 
 test_public_key="$(<"$ssh_key.pub")"
 printf -v build_command \
@@ -155,23 +122,26 @@ printf -v build_command \
 remote_cleanup_needed=true
 builder_exec "$build_command"
 
+# Keep $HOME literal here: it must expand in the builder, not on this host.
+# shellcheck disable=SC2016
 printf -v qcow_command \
     'mkdir -p "$HOME/%s" && cd "$HOME/%s" && "$HOME/bootc-gnome/scripts/build-qcow2.sh" %q' \
     "$remote_workdir" "$remote_workdir" "$test_image"
 builder_exec "$qcow_command"
 
-"$repo_root/scripts/builder-fetch.sh" "$remote_workdir/output/qcow2/disk.qcow2" "$run_dir"
-qemu-img check "$disk" > "$run_dir/qemu-img-check.txt"
+"$repo_root/builder/fetch.sh" "$remote_workdir/output/qcow2/disk.qcow2" "$run_dir"
+qemu-img check "$disk" >"$run_dir/qemu-img-check.txt"
 
 if builder_exec "sudo podman rmi --force '$test_image' '$base_image' >/dev/null 2>&1 || true; rm -rf \"\$HOME/$remote_workdir\"" \
     >/dev/null 2>&1; then
     remote_cleanup_needed=false
 fi
 if [[ "$builder_started" == true ]]; then
-    "$repo_root/scripts/stop-builder.sh"
+    "$repo_root/builder/stop.sh"
     builder_started=false
 fi
 
+# Firmware code is read-only; writable UEFI settings belong to this test run.
 cp "$firmware_vars" "$run_dir/OVMF_VARS.fd"
 qemu-system-x86_64 \
     -name bootc-boot-test \
@@ -188,7 +158,7 @@ qemu-system-x86_64 \
     -serial "file:$serial_log" \
     >"$qemu_log" 2>&1 </dev/null &
 test_qemu_pid=$!
-printf '%s\n' "$test_image" > "$run_dir/expected-image.txt"
+printf '%s\n' "$test_image" >"$run_dir/expected-image.txt"
 
 ssh_args=(
     -i "$ssh_key"
@@ -202,7 +172,7 @@ ssh_args=(
 )
 printf 'Booting test image %s; waiting for guest SSH...\n' "$test_image"
 connected=false
-for attempt in {1..120}; do
+for ((attempt = 1; attempt <= 120; attempt++)); do
     if ssh "${ssh_args[@]}" boot-test@127.0.0.1 true 2>/dev/null; then
         connected=true
         break
@@ -219,26 +189,26 @@ if [[ "$connected" != true ]]; then
 fi
 
 ssh "${ssh_args[@]}" boot-test@127.0.0.1 'sudo -n bootc status' \
-    > "$run_dir/bootc-status.txt"
+    >"$run_dir/bootc-status.txt"
 ssh "${ssh_args[@]}" boot-test@127.0.0.1 \
     'sudo -n systemctl show bootc-fetch-apply-updates.service --property=FragmentPath --property=DropInPaths --property=ExecStart --property=CPUWeight --property=IOWeight --property=Nice --property=IOSchedulingClass && sudo -n systemctl show bootc-fetch-apply-updates.timer --property=FragmentPath --property=DropInPaths --property=Triggers --property=TimersCalendar --property=TimersMonotonic --property=NextElapseUSecMonotonic --property=UnitFileState' \
-    > "$run_dir/update-units.txt"
+    >"$run_dir/update-units.txt"
 ssh "${ssh_args[@]}" boot-test@127.0.0.1 \
     'sudo -n systemctl cat bootc-fetch-apply-updates.service bootc-fetch-apply-updates.timer' \
-    > "$run_dir/unit-files.txt"
+    >"$run_dir/unit-files.txt"
 ssh "${ssh_args[@]}" boot-test@127.0.0.1 \
     'sudo -n systemctl --failed --no-legend --plain' \
-    > "$run_dir/failed-units.txt"
+    >"$run_dir/failed-units.txt"
 ssh "${ssh_args[@]}" boot-test@127.0.0.1 \
     'sudo -n journalctl --boot --no-pager' \
-    > "$run_dir/journal.txt"
+    >"$run_dir/journal.txt"
 
 printf 'Waiting for desktop and update-service checks...\n'
 health_ok=false
-for attempt in {1..60}; do
+for ((attempt = 1; attempt <= 60; attempt++)); do
     if timeout 30s ssh "${ssh_args[@]}" boot-test@127.0.0.1 \
         sudo -n /usr/local/sbin/bootc-gnome-check-boot "$test_image" \
-        > "$run_dir/health-check.txt" 2>&1; then
+        >"$run_dir/health-check.txt" 2>&1; then
         health_ok=true
         break
     fi

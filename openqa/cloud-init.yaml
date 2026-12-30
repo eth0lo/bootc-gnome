@@ -1,0 +1,35 @@
+#cloud-config
+# First-boot setup inside the dedicated openQA VM. The preparation script
+# inserts only the host's public SSH key. Passwordless sudo is guest-local:
+# the account needs it to inspect the root-owned Podman service and container.
+users:
+  - name: openqa
+    groups: [wheel]
+    sudo: ["ALL=(ALL) NOPASSWD:ALL"]
+    shell: /bin/bash
+    ssh_authorized_keys:
+      - @@OPENQA_SSH_PUBLIC_KEY@@
+packages:
+  - podman
+  - curl
+  - qemu-kvm
+  - libvirt-client
+  - python3
+write_files:
+  - path: /etc/systemd/system/openqa.service
+    permissions: '0644'
+    content: |
+      [Unit]
+      Description=openQA single-instance service and worker
+      After=network-online.target
+      Wants=network-online.target
+      [Service]
+      Restart=always
+      # Keep the container's database, worker credentials and results across boots.
+      ExecStartPre=/bin/sh -ec '/usr/bin/podman container exists openqa || /usr/bin/podman create --name openqa --device /dev/kvm -p 1080:80 -p 1443:443 registry.opensuse.org/devel/openqa/containers/openqa-single-instance:latest'
+      ExecStart=/usr/bin/podman start --attach openqa
+      ExecStop=/usr/bin/podman stop -t 30 openqa
+      [Install]
+      WantedBy=multi-user.target
+runcmd:
+  - [sh, -lc, 'systemctl enable --now openqa.service']
