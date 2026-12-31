@@ -163,6 +163,30 @@ the shared check and rerun the job. If no such signed revision remains,
 review a new branch pair explicitly and update both runtime assertions
 and this documentation together. Keep signature verification enabled.
 
+## Bazaar user installation
+
+Run this online job with the BUILD from a passing offline installation.
+It needs live Flathub for search metadata and downloads.
+
+```sh
+./openqa/bazaar.sh bootc-20261230T145507Z-MlUa4hxZ
+```
+
+On a private overlay the guest removes the seeded system Apostrophe and
+checks that neither the system nor the desktop user has the app. The test
+opens Bazaar, selects Search, types Apostrophe and clicks **Get** on the
+matching result. On this image Get installs directly. The test waits for
+**Open** without entering credentials or dismissing prompts. The console
+then runs `flatpak info --user` as the desktop user and checks the system
+app list separately. System Flathub must remain non-enumerated throughout
+both console checks. The scheduler verifies the published disk checksum.
+
+Inspect the job screenshots and video for the search field, result card
+and Get to Open transition. If the job stalls, check for an authorization
+dialog or a Flathub error. See `serial0.txt` for the removal, installed
+ref and remote settings. The host retains the test CD and scheduler log
+under `output/openqa/runs/<BUILD>/bazaar-*/`.
+
 ## Offline desktop acceptance
 
 Run the desktop job independently with the BUILD from a passing installation.

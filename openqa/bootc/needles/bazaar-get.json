@@ -1,0 +1,22 @@
+{
+  "tags": [
+    "bazaar-get"
+  ],
+  "area": [
+    {
+      "type": "match",
+      "xpos": 234,
+      "ypos": 355,
+      "width": 92,
+      "height": 24
+    },
+    {
+      "type": "match",
+      "xpos": 397,
+      "ypos": 373,
+      "width": 56,
+      "height": 30
+    }
+  ],
+  "properties": []
+}

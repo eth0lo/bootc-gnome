@@ -11,7 +11,7 @@ iso_hash="$4"
 digest="$5"
 scenario="$6"
 network=(OFFLINE_SUT=1)
-if [[ "$scenario" == provisioning || "$scenario" == runtime ]]; then
+if [[ "$scenario" == provisioning || "$scenario" == runtime || "$scenario" == bazaar ]]; then
     network=(NICTYPE=user)
 fi
 share=/var/lib/openqa/share

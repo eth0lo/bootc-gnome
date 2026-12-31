@@ -9,11 +9,11 @@ scenario="$1"
 monitor_timeout_seconds=1200
 case "$scenario" in
     health | desktop | remotes) ;;
-    provisioning | runtime)
+    provisioning | runtime | bazaar)
         monitor_timeout_seconds=2400
         ;;
     *)
-        printf "Expected health, desktop, remotes, provisioning or runtime\n" >&2
+        printf "Expected health, desktop, remotes, provisioning, runtime or bazaar\n" >&2
         exit 1
         ;;
 esac

@@ -1,0 +1,15 @@
+{
+  "tags": [
+    "bazaar-search"
+  ],
+  "area": [
+    {
+      "type": "match",
+      "xpos": 462,
+      "ypos": 96,
+      "width": 217,
+      "height": 23
+    }
+  ],
+  "properties": []
+}

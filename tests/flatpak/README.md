@@ -91,8 +91,14 @@ The default SSH port is 2244 (`--port` overrides it). Evidence, disks and the
 test-only private key stay under ignored `output/flatpak-iso-tests/<run>/`.
 `--resume <run-directory>` rechecks an already installed test disk.
 
-For the ordinary Bazaar installation path, reuse that installation with an
-**online disposable disk overlay**:
+The [openQA Bazaar job](../../openqa/README.md#bazaar-user-installation)
+covers the search-result path with screenshots, keyboard and mouse. It
+checks both installation scopes and the system Flathub policy before
+and after installation. Detail pages, app links and multi-user behavior
+remain separate checks.
+
+To run the older accessibility check, reuse the ISO installation above
+with an **online disposable disk overlay**:
 
 ```sh
 python3 tests/flatpak/test-iso.py output/flatpak-iso/install.iso \
