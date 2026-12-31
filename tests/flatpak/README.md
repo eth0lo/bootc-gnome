@@ -30,8 +30,9 @@ container checks to the guest assertions.
 | `check-provisioning.sh` empty system installation and unmetered fixture | `installed_provisioning` checks for zero refs, uses fresh delivery state and verifies NetworkManager reports explicitly unmetered. |
 | Real stable system Apostrophe installation | The online check requires the app from Flathub, its declared runtime from the runtime-only view, no apps listed by that view and an empty delivery marker. |
 | Removal followed by delivery | After uninstall and a second run the marker remains and the system app list excludes Apostrophe. |
+| `check-update.sh` signed downgrade and update | [`installed_runtime`](../../openqa/README.md#signed-apostrophe-runtime-transition) runs the same check, including missing-runtime discovery, system origins and non-enumerated application policy. |
 
-Run the separate signed update check in a disposable builder VM container
+The signed update check can also run in a disposable builder VM container
 with network access. It changes Flatpak state.
 
 ```sh
