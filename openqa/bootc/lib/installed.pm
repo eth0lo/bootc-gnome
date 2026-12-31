@@ -3,8 +3,25 @@ use strict;
 use warnings;
 use testapi;
 
-# The offline guest has no SSH access. Run scripts from a read-only test CD
-# on a text console and keep their output in openQA's serial0.txt.
+# Run scripts from a read-only test CD without requiring SSH in the guest.
+# Keep console output in openQA's serial0.txt.
+sub launch {
+    my ($command) = @_;
+    send_key 'alt-f2';
+    assert_screen 'run-command';
+    enter_cmd $command;
+}
+
+sub desktop_login {
+    assert_and_click 'login-user', timeout => 300;
+    assert_screen 'login-password';
+    type_password 'Offline9347';
+    send_key 'ret';
+    assert_screen 'desktop', 180;
+    send_key 'esc';
+    assert_screen 'empty-desktop';
+}
+
 sub login {
     assert_screen 'login-user', 300;
     console_login();

@@ -26,3 +26,6 @@ job_templates:
   installed_runtime:
     product: desktop
     machine: kvm
+  installed_bazaar:
+    product: desktop
+    machine: kvm

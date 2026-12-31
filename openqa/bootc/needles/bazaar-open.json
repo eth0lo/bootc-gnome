@@ -1,0 +1,22 @@
+{
+  "tags": [
+    "bazaar-open"
+  ],
+  "area": [
+    {
+      "type": "match",
+      "xpos": 234,
+      "ypos": 355,
+      "width": 92,
+      "height": 24
+    },
+    {
+      "type": "match",
+      "xpos": 385,
+      "ypos": 373,
+      "width": 67,
+      "height": 30
+    }
+  ],
+  "properties": []
+}

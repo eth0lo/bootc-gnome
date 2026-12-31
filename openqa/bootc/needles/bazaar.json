@@ -14,7 +14,14 @@
       "type": "match",
       "xpos": 660,
       "ypos": 39,
-      "width": 209,
+      "width": 90,
+      "height": 32
+    },
+    {
+      "type": "match",
+      "xpos": 781,
+      "ypos": 39,
+      "width": 88,
       "height": 32
     }
   ],
