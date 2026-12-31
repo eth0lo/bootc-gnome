@@ -130,6 +130,39 @@ keeps the checks CD and scheduler log in `output/openqa/runs/<BUILD>/`
 under `remotes-*` or `provisioning-*`. Provisioning allows 30 minutes for
 the guest check and 40 minutes for the host monitor.
 
+## Signed Apostrophe runtime transition
+
+Run the online job against a passing installation with live Flathub access.
+
+```sh
+./openqa/runtime.sh bootc-20261230T145507Z-MlUa4hxZ
+```
+
+The job boots a private overlay and uses an empty system Flatpak directory
+under `/var/tmp` so the image's seeded runtime cannot satisfy the update.
+It installs current stable to discover its runtime, downgrades to a signed
+Apostrophe revision requiring GNOME 49, removes the newer runtime and asks
+Flatpak to update only Apostrophe. The restored runtime must come from
+`flathub-runtimes`. The app must remain installed system-wide from the
+non-enumerated `flathub` remote.
+
+Inspect `serial0.txt` on the job page for commit IDs, runtime refs, the
+post-removal inventory, transaction output and remote settings. The scheduler
+log and test CD remain in `output/openqa/runs/<BUILD>/runtime-*/`. The
+transaction script has 28 minutes and the host monitor allows 40 minutes.
+
+The [shared check](../tests/flatpak/check-update.sh) depends on Flathub
+retaining the pinned commit and GNOME 49. If the downgrade fails, check
+network and signature errors first. If Flathub has pruned the commit, run
+`flatpak remote-info --system --log flathub org.gnome.gitlab.somas.Apostrophe//stable`
+in a disposable guest. Select another historical commit and verify it with
+`flatpak update --system --commit=COMMIT org.gnome.gitlab.somas.Apostrophe//stable`
+on an installed stable copy. Confirm `flatpak info --system --show-runtime
+org.gnome.gitlab.somas.Apostrophe//stable` reports GNOME 49. Change `old` in
+the shared check and rerun the job. If no such signed revision remains,
+review a new branch pair explicitly and update both runtime assertions
+and this documentation together. Keep signature verification enabled.
+
 ## Offline desktop acceptance
 
 Run the desktop job independently with the BUILD from a passing installation.

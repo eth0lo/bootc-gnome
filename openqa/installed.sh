@@ -9,11 +9,11 @@ scenario="$1"
 monitor_timeout_seconds=1200
 case "$scenario" in
     health | desktop | remotes) ;;
-    provisioning)
+    provisioning | runtime)
         monitor_timeout_seconds=2400
         ;;
     *)
-        printf "Expected health, desktop, remotes or provisioning\n" >&2
+        printf "Expected health, desktop, remotes, provisioning or runtime\n" >&2
         exit 1
         ;;
 esac
@@ -48,7 +48,7 @@ if [[ ! "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]; then
     printf 'Invalid manifest digest in %s/index.json\n' "$attempt" >&2
     exit 1
 fi
-xorriso -as mkisofs -quiet -R -o "$attempt/checks.iso" openqa/bootc/data tests/boot/check-boot.sh
+xorriso -as mkisofs -quiet -R -o "$attempt/checks.iso" openqa/bootc/data tests/boot/check-boot.sh tests/flatpak/check-update.sh
 ./openqa/start.sh
 runtime=output/openqa/runtime
 remote=(
