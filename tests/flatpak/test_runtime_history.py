@@ -6,7 +6,7 @@ import subprocess
 import unittest
 from unittest.mock import patch
 
-from runtime_history import downgrade
+from openqa.bootc.data import runtime_history
 
 APP = "app/org.gnome.gitlab.somas.Apostrophe/aarch64/stable"
 PLATFORM = "org.gnome.Platform/aarch64/"
@@ -27,12 +27,12 @@ def available(branch):
 
 class RuntimeHistoryTests(unittest.TestCase):
     def setUp(self):
-        self.run_cli = self.enterContext(patch("runtime_history.subprocess.run"))
+        self.run_cli = self.enterContext(patch.object(runtime_history.subprocess, "run"))
         self.log = self.enterContext(contextlib.redirect_stderr(io.StringIO()))
 
     def select(self, *answers, history=(HEAD, FIRST, SECOND, THIRD)):
         self.run_cli.side_effect = [response("\n".join(history)), *answers]
-        return downgrade(APP, HEAD, PLATFORM + "100")
+        return runtime_history.downgrade(APP, HEAD, PLATFORM + "100")
 
     def test_newest_eligible_wins(self):
         selected = self.select(metadata(FIRST, 99), available(99), response(),
@@ -79,7 +79,7 @@ class RuntimeHistoryTests(unittest.TestCase):
     def test_history_failure_rejects_partial_output(self):
         self.run_cli.return_value = response(f"{HEAD}\n{FIRST}", "invalid signature")
         with self.assertRaisesRegex(RuntimeError, "invalid signature"):
-            downgrade(APP, HEAD, PLATFORM + "100")
+            runtime_history.downgrade(APP, HEAD, PLATFORM + "100")
         self.run_cli.assert_called_once()
 
     def test_unreadable_history(self):

@@ -1,5 +1,8 @@
 # Local tests
 
+This directory contains offline regression tests and coverage documentation.
+The [guest helpers](../openqa/bootc/data/) run inside openQA.
+
 Run `./scripts/test.sh` after [preparing both VMs](../openqa/README.md#full-local-suite).
 The [coverage map](coverage.md) links production ISO assertions to openQA
 jobs and records the first full run. See the [Flatpak tests](flatpak/README.md)

@@ -143,7 +143,7 @@ build. It does not initiate an upgrade or change the deployment.
 
 openQA boots a private writable overlay offline. The scheduler checks the
 baseline checksum before and after the job. A read-only CD carries
-`bootc/data/` and the [shared assertions](../tests/boot/check-boot.sh).
+the contents of [bootc/data/](bootc/data/), including the [boot checks](bootc/data/check-boot.sh).
 In a downstream Perl test, call `installed::login()` once to open the
 administrator console and mount the CD, then use
 `installed::command('bash /mnt/health.sh ...', 120)` for a noninteractive
@@ -192,7 +192,7 @@ Run the online job against a passing installation with live Flathub access.
 
 The job boots a private overlay and uses an empty system Flatpak directory
 under `/var/tmp` so the image's seeded runtime cannot satisfy the update.
-The [shared check](../tests/flatpak/check-update.sh) records stable Apostrophe's
+The [update check](bootc/data/check-update.sh) records stable Apostrophe's
 full ref, commit and runtime. It reads the same ref's live Flathub history
 newest first, skipping the installed commit. It inspects each revision's own
 runtime and downgrades to the first available signed revision using the same
