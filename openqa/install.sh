@@ -62,3 +62,21 @@ if ! timeout 3600 "${remote[@]}" bash -s -- "$build" "$iso_hash" "$image_digest"
     printf 'Installation failed or timed out. Inspect %s/job.log and the openQA results.\n' "$run" >&2
     exit 1
 fi
+
+if [[ "${1:-}" == --suite ]]; then
+    # The single worker runs one overlay at a time. Collect all failures
+    # so a broken desktop check doesn't hide a delivery regression.
+    status=0
+    for scenario in health desktop remotes provisioning runtime bazaar; do
+        printf 'Running %s for %s\n' "$scenario" "$build"
+        if ./openqa/installed.sh "$scenario" "$build" 9>&-; then
+            result=passed
+        else
+            result=failed
+            status=1
+        fi
+        printf '%s %s\n' "$scenario" "$result" | tee -a "$run/suite.log"
+    done
+    printf 'Suite results for %s in %s/suite.log\n' "$build" "$run"
+    exit "$status"
+fi

@@ -1,5 +1,5 @@
 #!/usr/bin/bash
-# Run as root with bash check-boot.sh on either desktop test guest.
+# Run as root with bash check-boot.sh on the installed desktop guest.
 # Read system state and print assertions to the caller's evidence log.
 set -euo pipefail
 trap 'printf "Failed health assertion on line %s: %s\n" "$LINENO" "$BASH_COMMAND" >&2' ERR

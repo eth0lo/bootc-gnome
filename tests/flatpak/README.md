@@ -35,93 +35,15 @@ container checks to the guest assertions.
 | Removal followed by delivery | After uninstall and a second run the marker remains and the system app list excludes Apostrophe. |
 | `check-update.sh` signed downgrade and update | [`installed_runtime`](../../openqa/README.md#signed-apostrophe-runtime-transition) runs the same check, including missing-runtime discovery, system origins and non-enumerated application policy. |
 
-The signed update check can also run in a disposable builder VM container
-with network access. It changes Flatpak state.
+## Desktop workflows
 
-```sh
-sudo podman run --rm \
-  -v "$PWD/tests/flatpak:/tests:ro,z" localhost/bootc-gnome:local \
-  bash /tests/check-update.sh
-```
+The [offline desktop job](../../openqa/README.md#offline-desktop-acceptance)
+opens Bazaar and edits, previews, saves and reopens Markdown in Apostrophe.
+It retains screenshots and verifies the exact saved bytes.
 
-The check needs live access to Flathub. It records the installed stable
-commit and examines earlier signed Apostrophe revisions newest first until
-it finds an available lower GNOME Platform branch for the same architecture.
-After downgrade it removes the newer runtime and updates only the application.
-The runtime-only source must restore the missing dependency without exposing
-an application catalog. The temporary installation is removed on exit.
-
-Check the trace for skipped candidates and the exact selected and target
-commits. If history is exhausted, check whether Flathub still offers an older
-revision and its matching runtime.
-Investigate connection failures, timeouts, unreadable metadata or signature
-errors separately. If stable changed, repeat the container command above or
-run `./openqa/runtime.sh BUILD` with the passing installation identifier.
-See [openQA diagnostics](../../openqa/README.md#signed-apostrophe-runtime-transition).
-
-The existing `scripts/test-boot.sh` also checks native Bazaar, system Apostrophe,
-its initial delivery record, and system remote policy on a booted QCOW2.
-
-For offline window-creation smoke checks, build a test-only derivative with
-Xvfb/xdotool (these tools are not added to production):
-
-```sh
-sudo podman build --build-arg BASE_IMAGE=localhost/bootc-gnome:local \
-  -f tests/flatpak/Containerfile -t localhost/bootc-gnome:flatpak-desktop-test .
-sudo podman run --rm --privileged --network=none \
-  localhost/bootc-gnome:flatpak-desktop-test \
-  run-flatpak-desktop-test
-```
-
-Privileges are confined to the disposable builder VM. Window creation is a smoke
-check, not evidence of editing, preview, correct source selection, or ISO delivery.
-
-## Offline desktop acceptance
-
-Use the [openQA desktop job](../../openqa/README.md#offline-desktop-acceptance)
-for the offline Bazaar launch and Apostrophe editing, preview, save and
-reopen checks. It retains screenshots and verifies the exact saved bytes.
-
-## Unattended ISO setup for online Bazaar testing
-
-With a built production ISO available locally:
-
-```sh
-python3 tests/flatpak/test-iso.py output/flatpak-iso/install.iso
-```
-
-This unattended Anaconda test uses the ISO's kernel, installer and embedded
-container, a blank 32 GiB test disk, UEFI, and **no network device during
-installation**. A separate OEMDRV disc supplies test-only answers and an
-ephemeral SSH key; the production ISO/image is not modified. At first boot,
-restricted QEMU networking allows host-forwarded SSH but blocks Internet and
-host-service access. This step checks provisioning and GDM.
-The online overlay below enables automatic login for the disposable account.
-
-Requirements are host QEMU/KVM, OVMF, `qemu-img`, `xorriso`, Python 3, and OpenSSH.
-The default SSH port is 2244 (`--port` overrides it). Evidence, disks and the
-test-only private key stay under ignored `output/flatpak-iso-tests/<run>/`.
-`--resume <run-directory>` rechecks an already installed test disk.
-
-The [openQA Bazaar job](../../openqa/README.md#bazaar-user-installation)
-covers the search-result path with screenshots, keyboard and mouse. It
-checks both installation scopes and the system Flathub policy before
-and after installation. Detail pages, app links and multi-user behavior
-remain separate checks.
-
-To run the older accessibility check, reuse the ISO installation above
-with an **online disposable disk overlay**:
-
-```sh
-python3 tests/flatpak/test-iso.py output/flatpak-iso/install.iso \
-  --resume output/flatpak-iso-tests/<run> --online
-```
-
-This removes system Apostrophe in the overlay, searches for it in Bazaar,
-activates the normal Get/Install controls through accessibility, and verifies the
-result is user-only while system Flathub remains non-enumerated. It preserves the
-original offline-installed disk. This covers the search-result installation path;
-other UI entry points and explicit source-menu visibility still need inspection.
+The [online Bazaar job](../../openqa/README.md#bazaar-user-installation)
+uses the search result's Get button. It verifies both installation scopes
+and the system Flathub policy before and after the installation.
 
 ### Additional desktop checks
 

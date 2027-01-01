@@ -61,7 +61,7 @@ fi
   the builder VM, and `openqa/` owns the openQA VM. Put host entry points at the
   feature root and guest/container scripts in explicitly named subdirectories.
 - Reserve root `scripts/` entry points for repository-wide operations such as
-  building images or running the desktop boot test.
+  building images or running the full openQA suite.
 - Put narrowly scoped shared functions under `scripts/lib/`. Pass their inputs
   explicitly; avoid dependencies on a caller's incidental variables.
 - Keep VM-specific configuration, QEMU arguments, and readiness policy visible

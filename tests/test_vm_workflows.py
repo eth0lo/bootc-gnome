@@ -205,7 +205,7 @@ class VmWorkflows(unittest.TestCase):
                 self.run_bash(f"./{kind}/stop.sh")
         self.assertEqual(self.signals.read_text(), "")
 
-    def test_install_builds_once_and_propagates_job_failure(self):
+    def prepare_build(self):
         # Run the actual guest build sequence in a disposable HOME.
         guest = self.root / "bootc-gnome"
         (guest / "scripts").mkdir(parents=True)
@@ -228,6 +228,10 @@ class VmWorkflows(unittest.TestCase):
             script.write_text(f"#!/bin/bash\n{body}\n")
             script.chmod(0o755)
         self.command("sudo", "echo sha256:" + "a" * 64)
+        return guest
+
+    def test_install_builds_once_and_propagates_job_failure(self):
+        guest = self.prepare_build()
         self.command("ssh", """
             cat >/dev/null
             if [[ "$*" == *"bash -s --"* ]]; then
@@ -242,6 +246,34 @@ class VmWorkflows(unittest.TestCase):
         run, = (self.root / "output/openqa/runs").iterdir()
         self.assertIn(run.name, result.stdout)
         self.assertIn("/tests/42", (run / "job.log").read_text())
+
+    def test_suite_runs_every_scenario_on_one_build_and_collects_failures(self):
+        guest = self.prepare_build()
+        self.command("ssh", """
+            cat >/dev/null
+            if [[ "$*" == *"bash -s --"* ]]; then
+                echo install >>bootc-gnome/calls
+            fi
+        """)
+        (self.root / "openqa/installed.sh").write_text("""#!/bin/bash
+echo "$1 $2" >>bootc-gnome/calls
+[[ "$1" != "$FAIL_SCENARIO" ]]
+""")
+        scenarios = "health desktop remotes provisioning runtime bazaar".split()
+        for failure in ("desktop", ""):
+            with self.subTest(failure=failure):
+                self.env["FAIL_SCENARIO"] = failure
+                calls = guest / "calls"
+                calls.write_text("")
+                result = self.run_bash("./scripts/test.sh", expected_status=int(bool(failure)))
+                build = result.stdout.split()[1].rstrip(".")
+                self.assertEqual(calls.read_text().splitlines(), [
+                    "image", "iso", "install", *(f"{name} {build}" for name in scenarios)
+                ])
+                summary = self.root / "output/openqa/runs" / build / "suite.log"
+                self.assertEqual(summary.read_text().splitlines(), [
+                    name + (" failed" if name == failure else " passed") for name in scenarios
+                ])
 
     def test_install_requires_one_offline_job_and_a_published_disk(self):
         # Substitute the container's filesystem root for the temporary fixture.
@@ -272,7 +304,7 @@ class VmWorkflows(unittest.TestCase):
         self.assertIn("HDD_1=build.qcow2", result.stdout)
         settings = (self.root / "settings").read_text().splitlines()
         for setting in ("OFFLINE_SUT=1", "ISO=build.iso", "BUILD=build",
-                        "PUBLISH_HDD_1=build.qcow2", "IMAGE_DIGEST=sha256:abc"):
+                        "PUBLISH_HDD_1=build.qcow2", "HDDSIZEGB=40", "IMAGE_DIGEST=sha256:abc"):
             self.assertIn(setting, settings)
         self.env["NETWORK"] = "-net none -netdev user"
         self.run_bash(command, expected_status=1)
@@ -307,7 +339,7 @@ class VmWorkflows(unittest.TestCase):
                 source[field] = reference[field]
 
     def test_health_requires_matching_install_passing_job_and_unchanged_disk(self):
-        schedule = self.root / "openqa/container/schedule-health.sh"
+        schedule = self.root / "openqa/container/schedule-installed.sh"
         schedule.write_text(schedule.read_text().replace("/var/lib/openqa/share", "share"))
         for directory in ("factory/hdd", "tests/attempt"):
             (self.root / "share" / directory).mkdir(parents=True)
@@ -329,7 +361,7 @@ class VmWorkflows(unittest.TestCase):
             fi
             exit "$MONITOR_STATUS"
         """)
-        command = f"bash {schedule} build attempt 40 iso sha256:abc"
+        command = f"bash {schedule} build attempt 40 iso sha256:abc health"
         self.env.update(RESULT="passed", MODIFY="no", MONITOR_STATUS="0")
         self.run_bash(command.replace("40 iso", "40 wrong"), expected_status=1)
         self.assertFalse((self.root / "settings").exists())
@@ -339,6 +371,12 @@ class VmWorkflows(unittest.TestCase):
                         "ISO_IMAGE_DIGEST=sha256:abc", "OFFLINE_SUT=1"):
             self.assertIn(setting, settings)
         self.assertFalse(any(s.startswith("PUBLISH_HDD") for s in settings))
+        for scenario in ("provisioning", "runtime", "bazaar"):
+            self.run_bash(command.removesuffix("health") + scenario)
+            settings = (self.root / "settings").read_text().splitlines()
+            self.assertIn(f"TEST=installed_{scenario}", settings)
+            self.assertIn("NICTYPE=user", settings)
+            self.assertNotIn("OFFLINE_SUT=1", settings)
         self.env.update(RESULT="softfailed")
         self.run_bash(command, expected_status=1)
         self.env.update(RESULT="passed", MONITOR_STATUS="7")
