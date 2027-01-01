@@ -48,7 +48,7 @@ if [[ ! "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]; then
     printf 'Invalid manifest digest in %s/index.json\n' "$attempt" >&2
     exit 1
 fi
-xorriso -as mkisofs -quiet -R -o "$attempt/checks.iso" openqa/bootc/data tests/boot/check-boot.sh tests/flatpak/check-update.sh tests/flatpak/runtime_history.py
+xorriso -as mkisofs -quiet -R -o "$attempt/checks.iso" -m __pycache__ openqa/bootc/data
 ./openqa/start.sh
 runtime=output/openqa/runtime
 remote=(

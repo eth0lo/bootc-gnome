@@ -122,19 +122,21 @@ disk persists between starts; `builder/sync.sh` copies the current
 checkout into the guest (excluding generated `output/` artifacts). See
 [`builder/README.md`](builder/README.md) for details.
 
-After preparing the builder, run `./scripts/test-boot.sh` to build a temporary
-test image and verify its first boot, desktop services, and staged-update unit
-configuration. See [`tests/README.md`](tests/README.md) for checks and evidence.
+### Test the production ISO locally
 
-### Local openQA service and worker
+Prepare the builder and openQA VMs once, then run the suite from the checkout.
 
-The repository also provides a dedicated VM for a local openQA service and
-worker. Its smoke job exercises an accelerated guest and exposes job results in
-the browser. After preparing both VMs, run `./openqa/install.sh` to build the
-production ISO, install it graphically offline, and save a reusable disk after
-first login. Run `./openqa/health.sh BUILD` with the printed build ID to check
-the installed deployment on an isolated copy. See [`openqa/README.md`](openqa/README.md) for setup, operation,
-and failure-investigation instructions.
+```sh
+./builder/prepare.sh
+./openqa/prepare.sh
+./scripts/test.sh
+```
+
+The command builds the image and ISO, installs offline through Anaconda,
+then checks health, GNOME applications and Flatpak behavior on six private
+copies of the installed disk. Three jobs need live Flathub access.
+See the [setup and troubleshooting guide](openqa/README.md#full-local-suite)
+and [coverage map](tests/coverage.md).
 
 ### Working on the scripts
 

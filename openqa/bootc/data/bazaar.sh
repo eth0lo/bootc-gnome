@@ -7,6 +7,8 @@ set -x
 
 app=org.gnome.gitlab.somas.Apostrophe
 if [[ "$1" == prepare ]]; then
+    # Require the graphical session before exercising Bazaar on this account.
+    [[ -S "/run/user/$(id -u openqa)/wayland-0" ]]
     nm-online -q -t 60
     flatpak info --system "$app//stable"
     flatpak uninstall --system --assumeyes --noninteractive "$app//stable"

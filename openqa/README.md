@@ -30,6 +30,58 @@ first boot only. The web interface is exposed on host
 loopback only. Deleting `output/openqa/` removes the VM, credentials, service
 data, and results.
 
+## Full local suite
+
+Use a host with nested KVM and enough memory for both VMs (20 GiB total
+by default, plus host overhead). Install the host tools above, `rsync`,
+`flock`, `tar`, `sha256sum` and `timeout`. Check the
+[builder requirements](../builder/README.md) and leave loopback ports
+2222, 2244 and 1080 free for the default configuration.
+
+```sh
+# Once per host
+./builder/prepare.sh
+./openqa/prepare.sh
+
+# For each fresh run
+./scripts/test.sh
+```
+
+Keep the working tree stable during the run. The builder synchronizes the
+checkout at the start and each job stages its tests when it starts.
+The command starts or reuses both VMs, builds a fresh image and ISO,
+and installs once. A build or installation failure stops the suite.
+The single worker then runs these checks sequentially on private writable
+overlays of the published disk.
+
+| Guest network | Required jobs in order |
+| --- | --- |
+| Offline | [Health](#installed-system-health), [desktop](#offline-desktop-acceptance), [remote repair](#flatpak-remote-repair-and-delivery) |
+| Live Flathub | [Provisioning](#flatpak-remote-repair-and-delivery), [runtime transition](#signed-apostrophe-runtime-transition), [Bazaar](#bazaar-user-installation) |
+
+After a downstream failure the command continues collecting results and
+exits nonzero. A timeout ends monitoring and can leave work on the worker.
+Check the printed results URL before retrying. Use the job video for UI
+failures, `serial0.txt` for guest checks and `autoinst-log.txt` for the
+worker. If no job appears, check the terminal, build log and VM logs first.
+
+Keep `output/openqa/runs/<BUILD>/` for the build log, ISO, digests,
+installer job log, `suite.log` scenario outcomes and per-attempt logs.
+The job logs contain paths like `/tests/42` on the local web service.
+Save any needed results before removing assets or resetting the VM.
+Deleting a host run directory frees its ISO and logs and prevents targeted
+reruns. It leaves the VM's assets and job results in place. Both VMs stay
+running until stopped. See the [coverage map](../tests/coverage.md) and
+the sections below for individual commands and retained evidence.
+
+If the installer job immediately reports `incomplete`, read its reason on
+the results page. The worker checks for space for the full 40 GiB virtual
+disk after reserving 20% of the openQA VM filesystem. On the default
+100 GiB VM, allow at least 60 GiB free **after** transferring the ISO.
+Retained ISOs and published disks accumulate across builds. Review unused
+assets in openQA before reclaiming space, preserving baselines needed for
+reruns.
+
 ## Offline production installation
 
 Prepare both VMs once, then run the installation from the repository root.
@@ -49,7 +101,7 @@ image and ISO scripts once, using Podman's usual layer cache. The builder
 and openQA service need networking. Only the nested test guest is offline.
 
 The test boots the unmodified ISO under UEFI, accepts automatic partitioning
-of a blank 64 GiB disk and creates the first administrator in Anaconda.
+of a blank 40 GiB disk and creates the first administrator in Anaconda.
 It keeps root locked, reboots from disk, logs in through GDM, skips
 the welcome tour and checks the GNOME overview. After a clean shutdown
 openQA publishes the disk. The disposable administrator is `openqa` with
@@ -91,7 +143,7 @@ build. It does not initiate an upgrade or change the deployment.
 
 openQA boots a private writable overlay offline. The scheduler checks the
 baseline checksum before and after the job. A read-only CD carries
-`bootc/data/` and the [shared assertions](../tests/boot/check-boot.sh).
+the contents of [bootc/data/](bootc/data/), including the [boot checks](bootc/data/check-boot.sh).
 In a downstream Perl test, call `installed::login()` once to open the
 administrator console and mount the CD, then use
 `installed::command('bash /mnt/health.sh ...', 120)` for a noninteractive
@@ -140,7 +192,7 @@ Run the online job against a passing installation with live Flathub access.
 
 The job boots a private overlay and uses an empty system Flatpak directory
 under `/var/tmp` so the image's seeded runtime cannot satisfy the update.
-The [shared check](../tests/flatpak/check-update.sh) records stable Apostrophe's
+The [update check](bootc/data/check-update.sh) records stable Apostrophe's
 full ref, commit and runtime. It reads the same ref's live Flathub history
 newest first, skipping the installed commit. It inspects each revision's own
 runtime and downgrades to the first available signed revision using the same

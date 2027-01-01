@@ -20,7 +20,7 @@ openqa-cli schedule --monitor --poll-interval 5 \
     "ISO_SHA256=$iso_hash" "IMAGE_DIGEST=$image_digest" \
     "CASEDIR=$tests" PRODUCTDIR=. "NEEDLES_DIR=$tests/needles" \
     OFFLINE_SUT=1 UEFI=1 QEMU_VIDEO_DEVICE=virtio-vga XRES=1280 YRES=800 \
-    QEMUCPU=host QEMUCPUS=4 QEMURAM=6144 HDDMODEL=virtio-blk HDDSIZEGB=64 |
+    QEMUCPU=host QEMUCPUS=4 QEMURAM=6144 HDDMODEL=virtio-blk HDDSIZEGB=40 |
     tee "$monitor"
 
 job_id="$(sed -nE 's#^ - https?://[^/]+/tests/([0-9]+)$#\1#p' "$monitor")"

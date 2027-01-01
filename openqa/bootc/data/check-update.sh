@@ -1,7 +1,6 @@
 #!/usr/bin/bash
-# Run bash /mnt/check-update.sh as root in an online openQA guest or use
-# bash /tests/check-update.sh in the disposable image container. Trace the
-# signed update to the console and remove the temporary installation on exit.
+# Run bash /mnt/check-update.sh as root in an online openQA guest.
+# Trace the signed update and remove the temporary installation on exit.
 set -euo pipefail
 export LC_ALL=C TERM=dumb
 set -x
