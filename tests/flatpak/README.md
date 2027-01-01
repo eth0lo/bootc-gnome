@@ -6,7 +6,7 @@ that GUI source selection or an offline Anaconda installation works.
 
 ## Automated checks
 
-Delivery-state tests, using a simulated Flatpak/NetworkManager command boundary:
+Offline delivery and runtime selection tests simulate Flatpak and NetworkManager commands.
 
 ```sh
 python3 -m unittest discover -s tests/flatpak -v
@@ -14,7 +14,10 @@ python3 -m unittest discover -s tests/flatpak -v
 
 The tests cover metered/unknown/offline deferral, retry after partial installation,
 recognition of an existing system app, manifest additions, invalid IDs, and
-preserving a user removal. They do not assert GUI or actual runtime behavior.
+preserving a user removal. Runtime tests cover newest-first selection, numeric
+branch ordering, incompatible or pruned revisions, exhausted history, moving
+stable targets and fatal lookup or verification errors. Live installation
+and GUI behavior require the guest checks.
 
 Run the [openQA Flatpak scenarios](../../openqa/README.md#flatpak-remote-repair-and-delivery)
 on independent copies of the installed baseline. The table maps the former
@@ -41,11 +44,20 @@ sudo podman run --rm \
   bash /tests/check-update.sh
 ```
 
-This check uses a historical signed Apostrophe commit requiring GNOME runtime 49,
-removes the newer runtime, then updates to current stable. It checks that the
-runtime-only Flathub source automatically supplies the missing runtime without
-exposing an application catalog. The historical commit must remain available on
-Flathub for this online test; update the fixture deliberately if it is pruned.
+The check needs live access to Flathub. It records the installed stable
+commit and examines earlier signed Apostrophe revisions newest first until
+it finds an available lower GNOME Platform branch for the same architecture.
+After downgrade it removes the newer runtime and updates only the application.
+The runtime-only source must restore the missing dependency without exposing
+an application catalog. The temporary installation is removed on exit.
+
+Check the trace for skipped candidates and the exact selected and target
+commits. If history is exhausted, check whether Flathub still offers an older
+revision and its matching runtime.
+Investigate connection failures, timeouts, unreadable metadata or signature
+errors separately. If stable changed, repeat the container command above or
+run `./openqa/runtime.sh BUILD` with the passing installation identifier.
+See [openQA diagnostics](../../openqa/README.md#signed-apostrophe-runtime-transition).
 
 The existing `scripts/test-boot.sh` also checks native Bazaar, system Apostrophe,
 its initial delivery record, and system remote policy on a booted QCOW2.

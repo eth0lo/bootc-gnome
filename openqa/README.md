@@ -140,28 +140,28 @@ Run the online job against a passing installation with live Flathub access.
 
 The job boots a private overlay and uses an empty system Flatpak directory
 under `/var/tmp` so the image's seeded runtime cannot satisfy the update.
-It installs current stable to discover its runtime, downgrades to a signed
-Apostrophe revision requiring GNOME 49, removes the newer runtime and asks
-Flatpak to update only Apostrophe. The restored runtime must come from
-`flathub-runtimes`. The app must remain installed system-wide from the
-non-enumerated `flathub` remote.
+The [shared check](../tests/flatpak/check-update.sh) records stable Apostrophe's
+full ref, commit and runtime. It reads the same ref's live Flathub history
+newest first, skipping the installed commit. It inspects each revision's own
+runtime and downgrades to the first available signed revision using the same
+architecture and a strictly lower numeric GNOME Platform branch. It removes
+the newer runtime, verifies its absence and requests an ordinary update of
+Apostrophe alone. The exact stable commit must return from system `flathub`
+and its runtime from `flathub-runtimes`.
 
-Inspect `serial0.txt` on the job page for commit IDs, runtime refs, the
-post-removal inventory, transaction output and remote settings. The scheduler
-log and test CD remain in `output/openqa/runs/<BUILD>/runtime-*/`. The
-transaction script has 28 minutes and the host monitor allows 40 minutes.
+Inspect `serial0.txt` on the job page for candidate decisions, commit IDs,
+runtime refs, post-removal inventory, transaction output and final origins.
+The scheduler log and test CD remain in `output/openqa/runs/<BUILD>/runtime-*/`.
+Check the log for the baseline checksum result. Discovery and downgrade have
+15 minutes within the 28-minute guest check and 40-minute host monitor.
 
-The [shared check](../tests/flatpak/check-update.sh) depends on Flathub
-retaining the pinned commit and GNOME 49. If the downgrade fails, check
-network and signature errors first. If Flathub has pruned the commit, run
-`flatpak remote-info --system --log flathub org.gnome.gitlab.somas.Apostrophe//stable`
-in a disposable guest. Select another historical commit and verify it with
-`flatpak update --system --commit=COMMIT org.gnome.gitlab.somas.Apostrophe//stable`
-on an installed stable copy. Confirm `flatpak info --system --show-runtime
-org.gnome.gitlab.somas.Apostrophe//stable` reports GNOME 49. Change `old` in
-the shared check and rerun the job. If no such signed revision remains,
-review a new branch pair explicitly and update both runtime assertions
-and this documentation together. Keep signature verification enabled.
+This requires live Flathub history, signed app content and both runtime
+branches. A missing historical commit or absent runtime ref is logged and
+skipped. Exhaustion means the available history offers no usable transition.
+Inspect the skipped refs and Flathub availability. For network or timeout
+errors check guest connectivity. Investigate signature and metadata errors
+before retrying with verification enabled. If stable moved, rerun the command
+above with the same BUILD to record a fresh target on a new overlay.
 
 ## Bazaar user installation
 

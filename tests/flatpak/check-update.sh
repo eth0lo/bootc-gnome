@@ -12,7 +12,6 @@ trap 'rm -rf "$scratch"' EXIT
 export FLATPAK_SYSTEM_DIR="$scratch/system" HOME="$scratch/home"
 mkdir "$HOME"
 app=org.gnome.gitlab.somas.Apostrophe//stable
-old=522ff389b5bf48c4fc4f825ba1c9a7cab797d23f851e2d777db0db9339b1817c
 
 # Inspect the actual installation without repairing policy during the test.
 check_sources() {
@@ -36,14 +35,24 @@ check_sources
 catalog="$(timeout 120 flatpak remote-ls --system --app flathub-runtimes)"
 [[ -z "$catalog" ]]
 flatpak install --system --assumeyes --noninteractive flathub "$app"
+app="$(flatpak info --system --show-ref "$app")"
+target="$(flatpak info --system --show-commit "$app")"
 current_runtime="$(flatpak info --system --show-runtime "$app")"
-[[ "$current_runtime" =~ ^org\.gnome\.Platform/x86_64/([0-9]+)$ ]]
-((10#${BASH_REMATCH[1]} > 49))
+printf 'Stable target %s %s %s\n' "$app" "$target" "$current_runtime"
 
-flatpak update --system --assumeyes --noninteractive --commit="$old" "$app"
-[[ "$(flatpak info --system --show-runtime "$app")" == org.gnome.Platform/x86_64/49 ]]
+# Leave time for the ordinary update within the guest's 28-minute limit.
+if selection="$(timeout 900 python3 "$(dirname "${BASH_SOURCE[0]}")/runtime_history.py" "$app" "$target" "$current_runtime")"; then
+    read -r old old_runtime <<<"$selection"
+else
+    status=$?
+    if [[ "$status" == 124 ]]; then
+        printf 'FAIL: runtime discovery and downgrade timed out after 900 seconds\n' >&2
+    fi
+    exit "$status"
+fi
+[[ "$(flatpak info --system --show-runtime "$app")" == "$old_runtime" ]]
 [[ "$(flatpak info --system --show-commit "$app")" == "$old" ]]
-flatpak info --system runtime/org.gnome.Platform/x86_64/49
+flatpak info --system "runtime/$old_runtime"
 
 # Only the application update may bring the missing runtime back.
 flatpak uninstall --system --assumeyes --noninteractive "runtime/$current_runtime"
@@ -53,10 +62,15 @@ if grep -Fxq "$current_runtime" <<<"$installed"; then
     exit 1
 fi
 flatpak update --system --assumeyes --noninteractive "$app"
+stable="$(flatpak remote-info --system --show-commit flathub "$app")"
+if [[ "$stable" != "$target" ]]; then
+    printf 'FAIL: stable changed from %s to %s. Rerun the job.\n' "$target" "$stable" >&2
+    exit 1
+fi
 flatpak info --system "$app"
 flatpak info --system "runtime/$current_runtime"
 updated="$(flatpak info --system --show-commit "$app")"
-[[ -n "$updated" && "$updated" != "$old" ]]
+[[ "$updated" == "$target" ]]
 [[ "$(flatpak info --system --show-runtime "$app")" == "$current_runtime" ]]
 [[ "$(flatpak info --system --show-origin "$app")" == flathub ]]
 [[ "$(flatpak info --system --show-origin "runtime/$current_runtime")" == flathub-runtimes ]]
